@@ -29,9 +29,10 @@ CATALOG = {
             "X-Title": "Wolfgang",
         },
         "recommended": [
-            {"model_id": "qwen/qwen3-coder-plus", "context_window": 262144},
-            {"model_id": "moonshotai/kimi-k2", "context_window": 131072},
-            {"model_id": "mistralai/devstral-medium", "context_window": 131072},
+            {"model_id": "deepseek/deepseek-v4.1-flash", "context_window": 1048576},
+            {"model_id": "z-ai/glm-5.3", "context_window": 1048576},
+            {"model_id": "moonshotai/kimi-k3.1-pro", "context_window": 1048576},
+            {"model_id": "qwen/qwen3-coder-next", "context_window": 262144},
         ],
         "residency": None,
         "notes": "One key, hundreds of models. Residency depends on the routed upstream provider.",
@@ -169,10 +170,10 @@ CATALOG = {
         "key_url": "https://console.mistral.ai/api-keys",
         "models_auth_required": True,
         "recommended": [
-            {"model_id": "devstral-medium-latest", "context_window": 131072},
-            {"model_id": "codestral-latest", "context_window": 262144},
-            {"model_id": "mistral-large-latest", "context_window": 131072},
+            {"model_id": "mistral-large-latest", "context_window": 262144},
         ],
+        # When the alias is not listed, `--recommended` falls back to the newest Mistral Large.
+        "prefer": r"^mistral-large",
         "residency": "eu",
         "residency_note": "Mistral AI, France",
         "notes": "OpenAI-compatible chat/completions incl. streaming and tool calls.",

@@ -247,3 +247,37 @@ def test_setup_examples_gemini_newest_and_groq_gpt_oss(fresh, monkeypatch):
     assert onboard.add_provider("gemini", _Ctx(), yes=True, recommended=True) == ["gemini-3.5-flash"]
     assert onboard.add_provider("groq", _Ctx(), yes=True, recommended=True) == ["gpt-oss-120b"]
     assert app.get_custom_model("gpt-oss-120b")["model_id"] == "openai/gpt-oss-120b"
+
+
+def test_setup_examples_mistral_and_openrouter(fresh, monkeypatch):
+    app, onboard = fresh
+    from wolfgang.plugins.openai_compat import discovery
+    listings = {
+        "openrouter": ["openai/gpt-5.2", "deepseek/deepseek-v4.1-flash", "z-ai/glm-5.3",
+                       "moonshotai/kimi-k3.1-pro", "qwen/qwen3-coder-next", "x/other"],
+        "mistral": ["mistral-large-latest", "mistral-large-2512", "codestral-2508",
+                    "mistral-embed"],
+    }
+    monkeypatch.setattr(discovery, "detect_openai_models", lambda endpoint, headers=None: next(
+        v for k, v in listings.items() if k in endpoint))
+    names = onboard.add_provider("openrouter", _Ctx(), yes=True, recommended=True)
+    assert [app.get_custom_model(n)["model_id"] for n in names] == [
+        "deepseek/deepseek-v4.1-flash", "z-ai/glm-5.3", "moonshotai/kimi-k3.1-pro",
+        "qwen/qwen3-coder-next"]
+    assert app.get_custom_model(names[0])["context_window"] == 1048576
+    names = onboard.add_provider("mistral", _Ctx(), yes=True, recommended=True)
+    assert [app.get_custom_model(n)["model_id"] for n in names] == ["mistral-large-latest"]
+
+
+def test_recommended_falls_back_to_newest_listed(fresh, monkeypatch):
+    """When none of a preset's recommended models is offered any more, --recommended adds the
+    newest one the provider lists instead of nothing."""
+    app, onboard = fresh
+    from wolfgang.plugins.openai_compat import discovery
+    monkeypatch.setattr(discovery, "detect_openai_models", lambda endpoint, headers=None: [
+        "mistral-small-latest", "mistral-large-2512", "mistral-large-4-0", "mistral-embed"])
+    ctx = _Ctx()
+    names = onboard.add_provider("mistral", ctx, yes=True, recommended=True)
+    assert [app.get_custom_model(n)["model_id"] for n in names] == ["mistral-large-4-0"]
+    said = " ".join(ctx.lines)
+    assert "skipped: mistral-large-latest" in said and "instead" in said

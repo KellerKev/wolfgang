@@ -10,11 +10,15 @@
 #   sh setup.sh anthropic --model claude-opus-5-5
 #   sh setup.sh gemini                 # asks for your Google AI Studio key; adds the newest Gemini
 #   sh setup.sh groq                   # asks for your Groq key; adds gpt-oss-120b
+#   sh setup.sh mistral                # asks for your Mistral key; adds Mistral Large (EU-hosted)
+#   sh setup.sh openrouter             # asks for your OpenRouter key; adds DeepSeek, GLM, Kimi, Qwen
+#   sh setup.sh openrouter --model anthropic/claude-opus-5.5   # any model OpenRouter routes to
 #
 #   # no key on the screen or in your history: hand it over in the provider's variable
 #   OPENAI_API_KEY="$(pass show openai)" sh setup.sh openai --yes
 #   ANTHROPIC_API_KEY="$(security find-generic-password -s anthropic -w)" sh setup.sh anthropic
 #   GEMINI_API_KEY="$(pass show gemini)" sh setup.sh gemini --yes
+#   OPENROUTER_API_KEY="$(pass show openrouter)" sh setup.sh openrouter --yes
 #
 #   Any other preset works the same way (`wolfgang provider list`).
 #

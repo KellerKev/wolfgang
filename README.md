@@ -59,6 +59,8 @@ sh setup.sh openai            # asks for your OpenAI key; adds the newest GPT mo
 sh setup.sh anthropic         # asks for your Anthropic key; adds Claude Sonnet, Opus and Haiku
 sh setup.sh gemini            # asks for your Google AI Studio key; adds the newest Gemini model
 sh setup.sh groq              # asks for your Groq key; adds gpt-oss-120b
+sh setup.sh mistral           # asks for your Mistral key; adds Mistral Large (EU-hosted)
+sh setup.sh openrouter        # asks for your OpenRouter key; adds DeepSeek, GLM, Kimi and Qwen
 ```
 
 Any other preset works the same way.

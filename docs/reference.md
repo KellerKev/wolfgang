@@ -42,7 +42,7 @@ wolfgang [options]
 | Command | Meaning |
 |---|---|
 | `wolfgang provider list [--offline] [--json]` | The presets, grouped; `--offline` skips probing local ports, `--json` prints the catalogue as JSON |
-| `wolfgang provider add <preset> [model] [URL] [--name N] [--recommended] [--key-stdin]` | Add a hosted provider or local runtime; a model id chooses the model, a URL replaces the default endpoint, `--name` names the entry, `--recommended` adds every recommended model the provider offers, `--key-stdin` reads the API key from standard input. Exits with 1 when nothing was added |
+| `wolfgang provider add <preset> [model] [URL] [--name N] [--recommended] [--key-stdin]` | Add a hosted provider or local runtime; a model id chooses the model, a URL replaces the default endpoint, `--name` names the entry, `--recommended` adds every recommended model the provider offers (the newest listed one when it offers none of them), `--key-stdin` reads the API key from standard input. Exits with 1 when nothing was added |
 | `wolfgang provider show <preset>` | One preset as `key=value` lines: name, kind, endpoint, key variable, key URL, recommended models |
 | `wolfgang provider add oaa-gateway <URL> [model] [--keys-url URL] [--agent-id ID --agent-key FILE] [--jwt-alg ALG] [--key-stdin]` | Add an OAA gateway with its instance key pinned ([gateway.md](gateway.md)) |
 | `wolfgang provider rm <preset>` (also `remove`) | Remove the preset's models; the API key stays in the store |

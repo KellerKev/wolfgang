@@ -403,6 +403,13 @@ def add_provider(name: str, ctx, *, model: str | None = None, entry_name: str | 
             skipped = [r["model_id"] for r in cat["recommended"] if listed and r["model_id"] not in listed]
             if skipped:
                 ctx.status(f"not offered by {cat['display']} any more, skipped: {', '.join(skipped)}", "")
+            if not picks and listed:
+                # None of the recommended models is offered any more: the newest-looking one the
+                # provider lists, rather than nothing.
+                picks = _pick_model(cat, listed, ctx, yes=True)
+                if picks:
+                    ctx.status(f"added {picks[0]['model_id']} instead (the first {cat['display']} "
+                               f"lists); pick another with --model", "")
         else:
             picks = _pick_model(cat, _list_hosted_models(dict(cat, _id=preset_id), ctx), ctx, yes=yes)
         if not picks:

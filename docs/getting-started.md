@@ -54,6 +54,9 @@ sh setup.sh anthropic               # asks for the key; adds Claude Sonnet, Opus
 sh setup.sh anthropic --model claude-opus-5-5
 sh setup.sh gemini                  # asks for the Google AI Studio key; adds the newest Gemini model
 sh setup.sh groq                    # asks for the Groq key; adds gpt-oss-120b
+sh setup.sh mistral                 # asks for the Mistral key; adds Mistral Large (EU-hosted)
+sh setup.sh openrouter              # asks for the OpenRouter key; adds DeepSeek, GLM, Kimi and Qwen
+sh setup.sh openrouter --model anthropic/claude-opus-5.5   # any model OpenRouter routes to
 ```
 
 To keep the key off the screen and out of your shell history, hand it over in the provider's
@@ -63,6 +66,7 @@ environment variable, for example from a password manager:
 OPENAI_API_KEY="$(pass show openai)" sh setup.sh openai --yes
 ANTHROPIC_API_KEY="$(security find-generic-password -s anthropic -w)" sh setup.sh anthropic   # macOS Keychain
 GEMINI_API_KEY="$(pass show gemini)" sh setup.sh gemini --yes
+OPENROUTER_API_KEY="$(pass show openrouter)" sh setup.sh openrouter --yes
 ```
 
 `--yes` asks nothing: the key store gets a key file. Any other preset works the same way
@@ -79,7 +83,8 @@ What it does:
    (Wolfgang then starts without asking) or a passphrase (asked at every start). `--yes` takes the
    key file and asks nothing else.
 4. Adds the provider's recommended models (`wolfgang provider add <preset> --recommended`) and
-   selects the first one.
+   selects the first one. When the provider no longer offers any of them, it adds the newest model
+   the provider lists instead.
 
 Read a downloaded script before running it.
 

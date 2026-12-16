@@ -4,11 +4,23 @@ All notable changes to Wolfgang are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to
 adopt [Semantic Versioning](https://semver.org/) from its first tagged release.
 
-## Unreleased
+## [0.1.4] — 2026-12-16
 
 ### Changed
 
-- The setup script's help, the README and getting started show Gemini and Groq examples.
+- The setup script's help, the README and getting started show Gemini, Groq, Mistral and
+  OpenRouter examples.
+- The OpenRouter preset recommends DeepSeek V4.1 Flash, GLM 5.3, Kimi K3.1 Pro and Qwen3 Coder
+  Next; the Mistral preset recommends Mistral Large.
+
+### Fixed
+
+- The OpenRouter preset's recommended models (Qwen3 Coder Plus, Kimi K2, Devstral Medium) are no
+  longer offered, so `--recommended` and `setup.sh openrouter` added nothing. The Mistral preset
+  recommended Devstral Medium, which Mistral has retired, and Codestral, which it retires on
+  2026-12-31.
+- `--recommended` adds the newest model the provider lists when it offers none of the recommended
+  ones, instead of nothing.
 
 ## [0.1.3] — 2026-12-16
 

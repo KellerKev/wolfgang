@@ -100,29 +100,29 @@ def openrouter_env(monkeypatch):
 def test_add_hosted_writes_secret_ref_not_key(app_mod, openrouter_env, monkeypatch):
     monkeypatch.setattr("getpass.getpass", lambda *a, **k: pytest.fail("must not prompt"))
     ctx = _Ctx()
-    onboard.add_provider("openrouter", ctx, model="qwen/qwen3-coder-plus", yes=True)
+    onboard.add_provider("openrouter", ctx, model="qwen/qwen3-coder-next", yes=True)
     text = app_mod.WOLFGANG_CONFIG.read_text()
     assert "${secret:OPENROUTER_API_KEY}" in text
     assert "sk-or-SECRET" not in text
     assert 'preset = "openrouter"' in text
     assert "HTTP-Referer" in text  # attribution headers persisted
-    cm = app_mod.get_custom_model("qwen3-coder-plus")
-    assert cm["model_id"] == "qwen/qwen3-coder-plus"
+    cm = app_mod.get_custom_model("qwen3-coder-next")
+    assert cm["model_id"] == "qwen/qwen3-coder-next"
     assert cm["context_window"] == 262144  # from recommended[]
     assert cm["api_key"] == "sk-or-SECRET"  # cache resolves the ref
 
 
 def test_add_hosted_re_add_is_idempotent(app_mod, openrouter_env):
     ctx = _Ctx()
-    onboard.add_provider("openrouter", ctx, model="qwen/qwen3-coder-plus", yes=True)
-    onboard.add_provider("openrouter", ctx, model="qwen/qwen3-coder-plus", yes=True)
+    onboard.add_provider("openrouter", ctx, model="qwen/qwen3-coder-next", yes=True)
+    onboard.add_provider("openrouter", ctx, model="qwen/qwen3-coder-next", yes=True)
     names = [cm["name"] for cm in app_mod.get_custom_models()]
-    assert names.count("qwen3-coder-plus") == 1
+    assert names.count("qwen3-coder-next") == 1
 
 
 def test_remove_provider_drops_only_tagged(app_mod, openrouter_env):
     ctx = _Ctx()
-    onboard.add_provider("openrouter", ctx, model="qwen/qwen3-coder-plus", yes=True)
+    onboard.add_provider("openrouter", ctx, model="qwen/qwen3-coder-next", yes=True)
     cfg = app_mod.load_wolfgang_config()
     cfg["custom_models"].append({"name": "mine", "endpoint": "http://x/v1", "backend": "openai"})
     app_mod.save_wolfgang_config(cfg)
@@ -243,7 +243,7 @@ def test_extra_headers_merge_cannot_clobber_auth(app_mod, monkeypatch):
         "default_model": "orm",
         "custom_models": [{
             "name": "orm", "endpoint": "https://openrouter.ai/api/v1", "backend": "openai",
-            "model_id": "qwen/qwen3-coder-plus", "api_key": "sk-123", "tools": False,
+            "model_id": "qwen/qwen3-coder-next", "api_key": "sk-123", "tools": False,
             "extra_headers": {"HTTP-Referer": "https://example.com", "X-Title": "Wolfgang",
                               "Authorization": "Bearer EVIL"},
         }],
@@ -275,7 +275,7 @@ def test_normalize_drops_malformed_extra_headers(app_mod):
 
 def test_provider_list_groups_and_marks(app_mod, openrouter_env):
     ctx = _Ctx()
-    onboard.add_provider("openrouter", ctx, model="qwen/qwen3-coder-plus", yes=True)
+    onboard.add_provider("openrouter", ctx, model="qwen/qwen3-coder-next", yes=True)
     ctx2 = _Ctx()
     onboard.list_providers(ctx2, offline=True)
     text = ctx2.text()
@@ -286,11 +286,11 @@ def test_provider_list_groups_and_marks(app_mod, openrouter_env):
 
 def test_cmd_provider_dispatch(app_mod, openrouter_env):
     ctx = _Ctx()
-    _cmd_provider("add openrouter qwen/qwen3-coder-plus --yes", ctx)
-    assert app_mod.get_custom_model("qwen3-coder-plus") is not None
+    _cmd_provider("add openrouter qwen/qwen3-coder-next --yes", ctx)
+    assert app_mod.get_custom_model("qwen3-coder-next") is not None
     ctx2 = _Ctx()
     _cmd_provider("rm openrouter", ctx2)
-    assert app_mod.get_custom_model("qwen3-coder-plus") is None
+    assert app_mod.get_custom_model("qwen3-coder-next") is None
     ctx3 = _Ctx()
     _cmd_provider("bogus", ctx3)
     assert "usage:" in ctx3.text()
