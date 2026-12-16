@@ -231,3 +231,19 @@ def test_newest_first_ranks_versions_properly():
     assert sorted(ids, key=onboard._version_key) == [
         "gpt-5.2", "gpt-5.2-pro", "gpt-5", "gpt-5-2025-08-07", "gpt-4.1", "gpt-4o",
         "gpt-4o-2024-08-06", "gpt-5.2-mini"]
+
+
+def test_setup_examples_gemini_newest_and_groq_gpt_oss(fresh, monkeypatch):
+    app, onboard = fresh
+    from wolfgang.plugins.openai_compat import discovery
+    listings = {
+        "generativelanguage": ["models/gemini-2.5-pro", "models/gemini-3.5-flash",
+                               "models/gemini-3.5-flash-lite", "models/text-embedding-004",
+                               "models/imagen-4", "models/gemma-3-27b-it"],
+        "groq": ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "whisper-large-v3"],
+    }
+    monkeypatch.setattr(discovery, "detect_openai_models", lambda endpoint, headers=None: next(
+        v for k, v in listings.items() if k in endpoint))
+    assert onboard.add_provider("gemini", _Ctx(), yes=True, recommended=True) == ["gemini-3.5-flash"]
+    assert onboard.add_provider("groq", _Ctx(), yes=True, recommended=True) == ["gpt-oss-120b"]
+    assert app.get_custom_model("gpt-oss-120b")["model_id"] == "openai/gpt-oss-120b"

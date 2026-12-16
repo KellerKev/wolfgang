@@ -8,10 +8,13 @@
 #   sh setup.sh openai --model gpt-5   # a model you choose
 #   sh setup.sh anthropic              # asks for the key; adds Claude Sonnet, Opus and Haiku
 #   sh setup.sh anthropic --model claude-opus-5-5
+#   sh setup.sh gemini                 # asks for your Google AI Studio key; adds the newest Gemini
+#   sh setup.sh groq                   # asks for your Groq key; adds gpt-oss-120b
 #
 #   # no key on the screen or in your history: hand it over in the provider's variable
 #   OPENAI_API_KEY="$(pass show openai)" sh setup.sh openai --yes
 #   ANTHROPIC_API_KEY="$(security find-generic-password -s anthropic -w)" sh setup.sh anthropic
+#   GEMINI_API_KEY="$(pass show gemini)" sh setup.sh gemini --yes
 #
 #   Any other preset works the same way (`wolfgang provider list`).
 #

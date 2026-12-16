@@ -52,6 +52,8 @@ sh setup.sh openai                  # asks for the key; adds OpenAI's newest GPT
 sh setup.sh openai --model gpt-5    # a model you choose
 sh setup.sh anthropic               # asks for the key; adds Claude Sonnet, Opus and Haiku
 sh setup.sh anthropic --model claude-opus-5-5
+sh setup.sh gemini                  # asks for the Google AI Studio key; adds the newest Gemini model
+sh setup.sh groq                    # asks for the Groq key; adds gpt-oss-120b
 ```
 
 To keep the key off the screen and out of your shell history, hand it over in the provider's
@@ -60,6 +62,7 @@ environment variable, for example from a password manager:
 ```bash
 OPENAI_API_KEY="$(pass show openai)" sh setup.sh openai --yes
 ANTHROPIC_API_KEY="$(security find-generic-password -s anthropic -w)" sh setup.sh anthropic   # macOS Keychain
+GEMINI_API_KEY="$(pass show gemini)" sh setup.sh gemini --yes
 ```
 
 `--yes` asks nothing: the key store gets a key file. Any other preset works the same way

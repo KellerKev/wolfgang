@@ -57,6 +57,8 @@ sh setup.sh ollama            # local Ollama on this machine
 sh setup.sh ollama-cloud      # Ollama's hosted models (asks for your Ollama key)
 sh setup.sh openai            # asks for your OpenAI key; adds the newest GPT model
 sh setup.sh anthropic         # asks for your Anthropic key; adds Claude Sonnet, Opus and Haiku
+sh setup.sh gemini            # asks for your Google AI Studio key; adds the newest Gemini model
+sh setup.sh groq              # asks for your Groq key; adds gpt-oss-120b
 ```
 
 Any other preset works the same way.
