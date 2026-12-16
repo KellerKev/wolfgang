@@ -4,7 +4,7 @@ All notable changes to Wolfgang are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to
 adopt [Semantic Versioning](https://semver.org/) from its first tagged release.
 
-## Unreleased
+## [0.1.5] — 2026-12-16
 
 ### Added
 
