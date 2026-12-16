@@ -55,8 +55,11 @@ recommended models, with the key in the encrypted store:
 curl -fsSLO https://raw.githubusercontent.com/KellerKev/wolfgang/main/scripts/setup.sh
 sh setup.sh ollama            # local Ollama on this machine
 sh setup.sh ollama-cloud      # Ollama's hosted models (asks for your Ollama key)
-sh setup.sh openai            # any other preset works the same way
+sh setup.sh openai            # asks for your OpenAI key; adds the newest GPT model
+sh setup.sh anthropic         # asks for your Anthropic key; adds Claude Sonnet, Opus and Haiku
 ```
+
+Any other preset works the same way.
 
 ### Pick your models
 

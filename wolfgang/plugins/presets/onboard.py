@@ -103,10 +103,14 @@ def _list_hosted_models(cat: dict, ctx) -> list[str]:
 
 
 def _version_key(model_id: str) -> tuple:
-    """Newest-looking first: higher version numbers, then full models before mini/nano/lite."""
-    nums = tuple(-int(n) for n in re.findall(r"\d+", model_id)[:4])
+    """Newest-looking first: higher version numbers (5.2 before 5, 5 before 4.1), then full models
+    before mini/nano/lite, then the plain id before its variants. A date or snapshot suffix
+    (-2025-08-07, -20250807, -0613) is not part of the version."""
+    base = re.sub(r"[-_@:](?:\d{4}-\d{2}-\d{2}|\d{8}|\d{4})$", "", model_id)
+    nums = [-int(n) for n in re.findall(r"\d+", base)[:4]]
+    nums += [1] * (4 - len(nums))          # a missing part sorts after any present one
     small = 1 if re.search(r"mini|nano|lite|small|tiny", model_id, re.IGNORECASE) else 0
-    return (small, nums, model_id)
+    return (small, tuple(nums), model_id)
 
 
 def _chat_models(cat: dict, models: list[str]) -> list[str]:

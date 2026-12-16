@@ -48,8 +48,22 @@ pixi run start                      # the terminal UI; `pixi run cli` for the pl
 curl -fsSLO https://raw.githubusercontent.com/KellerKev/wolfgang/main/scripts/setup.sh
 sh setup.sh ollama                  # local Ollama: adds a pulled model (offers to pull gpt-oss:20b)
 sh setup.sh ollama-cloud            # Ollama's hosted models: asks for the key, adds the recommended ones
-sh setup.sh anthropic --model claude-sonnet-5-5   # any preset; one named model
+sh setup.sh openai                  # asks for the key; adds OpenAI's newest GPT model
+sh setup.sh openai --model gpt-5    # a model you choose
+sh setup.sh anthropic               # asks for the key; adds Claude Sonnet, Opus and Haiku
+sh setup.sh anthropic --model claude-opus-5-5
 ```
+
+To keep the key off the screen and out of your shell history, hand it over in the provider's
+environment variable, for example from a password manager:
+
+```bash
+OPENAI_API_KEY="$(pass show openai)" sh setup.sh openai --yes
+ANTHROPIC_API_KEY="$(security find-generic-password -s anthropic -w)" sh setup.sh anthropic   # macOS Keychain
+```
+
+`--yes` asks nothing: the key store gets a key file. Any other preset works the same way
+(`wolfgang provider list`).
 
 What it does:
 

@@ -205,3 +205,29 @@ def test_the_shell_add_fails_with_exit_1_when_nothing_is_added(app_mod, monkeypa
     monkeypatch.setattr(onboard, "_resolve_key", lambda cat, ctx: False)      # no key
     assert main(["add", "openai"]) == 1
     assert main(["add", "nosuch"]) == 1
+
+
+def test_setup_examples_openai_newest_gpt_and_anthropic_three(fresh, monkeypatch):
+    app, onboard = fresh
+    listings = {
+        "openai": ["gpt-4.1", "o3", "gpt-5", "o4-mini", "gpt-5.2", "gpt-5.2-mini", "whisper-1",
+                   "text-embedding-3-large", "gpt-image-1"],
+        "anthropic": ["claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5-5", "claude-3-haiku"],
+    }
+    from wolfgang.plugins.openai_compat import discovery
+    monkeypatch.setattr(discovery, "detect_openai_models",
+                        lambda endpoint, headers=None: listings["anthropic" if "anthropic" in endpoint
+                                                               else "openai"])
+    assert onboard.add_provider("openai", _Ctx(), yes=True, recommended=True) == ["gpt-5.2"]
+    assert app.get_custom_model("gpt-5.2")["reasoning"] is True
+    assert onboard.add_provider("anthropic", _Ctx(), yes=True, recommended=True) == [
+        "claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"]
+
+
+def test_newest_first_ranks_versions_properly():
+    from wolfgang.plugins.presets import onboard
+    ids = ["gpt-4o-2024-08-06", "gpt-5", "gpt-4.1", "gpt-5.2-pro", "gpt-5.2", "gpt-5-2025-08-07",
+           "gpt-5.2-mini", "gpt-4o"]
+    assert sorted(ids, key=onboard._version_key) == [
+        "gpt-5.2", "gpt-5.2-pro", "gpt-5", "gpt-5-2025-08-07", "gpt-4.1", "gpt-4o",
+        "gpt-4o-2024-08-06", "gpt-5.2-mini"]

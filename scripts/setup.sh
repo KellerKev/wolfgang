@@ -3,7 +3,17 @@
 #
 #   sh setup.sh ollama                 # local Ollama on this machine (no key)
 #   sh setup.sh ollama <key>           # Ollama Cloud: its most popular models, with your key
-#   sh setup.sh openai                 # any preset (`wolfgang provider list`); asks for the key
+#
+#   sh setup.sh openai                 # asks for the key; adds OpenAI's newest GPT model
+#   sh setup.sh openai --model gpt-5   # a model you choose
+#   sh setup.sh anthropic              # asks for the key; adds Claude Sonnet, Opus and Haiku
+#   sh setup.sh anthropic --model claude-opus-5-5
+#
+#   # no key on the screen or in your history: hand it over in the provider's variable
+#   OPENAI_API_KEY="$(pass show openai)" sh setup.sh openai --yes
+#   ANTHROPIC_API_KEY="$(security find-generic-password -s anthropic -w)" sh setup.sh anthropic
+#
+#   Any other preset works the same way (`wolfgang provider list`).
 #
 # Options:
 #   --key KEY     the API key (also the second argument; see the note below)
@@ -29,7 +39,7 @@ say()  { printf '%s\n' "$*"; }
 step() { printf '\n==> %s\n' "$*"; }
 die()  { printf 'setup: %s\n' "$*" >&2; exit 1; }
 
-usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; }
 
 while [ $# -gt 0 ]; do
     case "$1" in

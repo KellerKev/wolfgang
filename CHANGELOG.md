@@ -4,6 +4,19 @@ All notable changes to Wolfgang are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to
 adopt [Semantic Versioning](https://semver.org/) from its first tagged release.
 
+## Unreleased
+
+### Changed
+
+- The setup script's help, the README and getting started show OpenAI and Anthropic examples,
+  including handing the key over from a password manager.
+
+### Fixed
+
+- Model lists ranked newest first put `gpt-5` ahead of `gpt-5.2`, and dated snapshots
+  (`gpt-4o-2024-08-06`) ahead of newer models, so a preset added without a model id could pick
+  an older one.
+
 ## [0.1.2] — 2026-12-16
 
 ### Added
