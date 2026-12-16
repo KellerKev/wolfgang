@@ -1,0 +1,128 @@
+{
+  "description": "Witness and record-count vectors (specs/14, OAA 1.1). Test-only keys.",
+  "instance_pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160",
+  "log": "gateway.example/gw-test-1",
+  "witnesses": {
+    "w1.example": "1fd8aebcb691826ec0ebba74bc258e0c271cd64c2663f4ee8aa308241ed4211e",
+    "w2.example": "6ab7f5f213051de3d90fde4cb5b0028cfbbb747490931a92e73be7704139eb6f"
+  },
+  "untrusted_witness": {
+    "w3.example": "6f249cf3964411fa146b6dc6a3b0793154766959609292d535bbf1ef4a062d37"
+  },
+  "checkpoints": [
+    {
+      "checkpoint": {
+        "kind": "checkpoint",
+        "log": "gateway.example/gw-test-1",
+        "seq": 2,
+        "hash": "5dbad4f3cdac4256c6b4c7a1faccac987c3033242860648dd0ec6dc64e9a051d",
+        "ts": 1767225605
+      },
+      "sig": "796572016fb10517b6af2e49dd349fbb95e6cac755f4289ffc4de97a87e60800714077cb932da13e088b79f17db649af36c956e6e55265f0679f4902287af004",
+      "pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160"
+    },
+    {
+      "checkpoint": {
+        "kind": "checkpoint",
+        "log": "gateway.example/gw-test-1",
+        "seq": 3,
+        "hash": "0098b5b0c6924844d3722272dcd8e46d791978091ed008263956a0abd078e217",
+        "ts": 1767225612
+      },
+      "sig": "bdb69e9ea09b5db8aa9682856a0bf505640455c680129088f035e6220454a14189cd778e6d9c2dfa313265043dd5cbbc665e7a115c46a685cc61b0e23ec0ee09",
+      "pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160"
+    },
+    {
+      "checkpoint": {
+        "kind": "checkpoint",
+        "log": "gateway.example/gw-test-1",
+        "seq": 4,
+        "hash": "3b0cb13c8dc1ae0ce75df432a5d8d0ff22daaba3272fa9f4dcc6f67cbed808b1",
+        "ts": 1767225625
+      },
+      "sig": "6bacf019115a7b3d939756846704e0293bc3ef2ce20236c9a22dba3aabbcd2dfcb4e067bfc96fc5eb162416c52c0ca133f2c5a432fdca37626773fe9f28aa30f",
+      "pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160"
+    }
+  ],
+  "witnessed": {
+    "ledger/valid.jsonl + witness/cosignatures.json": {
+      "mode": "full",
+      "ok": true,
+      "checked": 4,
+      "latest": [
+        4,
+        1767225626
+      ]
+    },
+    "ledger/tenant-42-slice.jsonl + witness/cosignatures.json": {
+      "mode": "slice",
+      "ok": true,
+      "checked": 3,
+      "not_checkable": 1
+    },
+    "ledger/truncated-tail.jsonl + witness/cosignatures.json": {
+      "mode": "full",
+      "ok": false,
+      "checked": 2,
+      "problems": 2,
+      "problem": "cut short"
+    },
+    "ledger/rewritten.jsonl + witness/cosignatures.json": {
+      "mode": "full",
+      "ok": false,
+      "checked": 1,
+      "problems": 3,
+      "problem": "changed afterwards"
+    },
+    "ledger/valid.jsonl + witness/cosignatures-split.json": {
+      "mode": "full",
+      "ok": false,
+      "problem": "split view"
+    },
+    "ledger/valid.jsonl + witness/cosignatures-untrusted.json": {
+      "mode": "full",
+      "ok": false,
+      "problem": "not trusted"
+    },
+    "ledger/valid.jsonl + witness/cosignatures-early.json": {
+      "mode": "full",
+      "ok": false,
+      "problem": "later than the time"
+    }
+  },
+  "receipts": {
+    "allowed, both records": "v1.eyJhZ2VudCI6ImNvZGVyIiwiY29uZmlnX2hhc2giOiI1ZDQxNDAyYWJjNGIyYTc2Yjk3MTlkOTExMDE3YzU5MmFlN2YwYzFlOGQ2YzhlNGYxYjJhM2M0ZDVlNmY3YThiIiwiaW5zdGFuY2UiOiJndy10ZXN0LTEiLCJsZWRnZXJfaGFzaCI6IjVkYmFkNGYzY2RhYzQyNTZjNmI0YzdhMWZhY2NhYzk4N2MzMDMzMjQyODYwNjQ4ZGQwZWM2ZGM2NGU5YTA1MWQiLCJsZWRnZXJfc2VxIjoyLCJwaWkiOiJ0b2tlbml6ZTsgcmVkYWN0aW9ucz0yOyBraW5kcz1FTUFJTCxQSE9ORSIsInBvbGljeSI6ImFsbG93IiwicHJvZmlsZSI6ImdvdmVybmVkIiwicmVjb3JkcyI6MiwicmVxIjoiYTFiMmMzZDRlNWY2MDcxOCIsInJvdXRlIjoiZnJvbnRpZXIiLCJzYW5kYm94Ijoibm9uZSIsInRlbmFudCI6IjQyIiwidHMiOjE3NjcyMjU2MDEsInZlciI6IjEuODAuMCJ9.03222bddca5f1d00224165d4e7d194d67b97a941dd665d2a73c88585cf77c01ecfe347a28675a99600ee7f82ca8526bd1e60f752773d3e59b854c4388bd0480c",
+    "refused, its record": "v1.eyJhZ2VudCI6ImNvZGVyIiwiY29uZmlnX2hhc2giOiI1ZDQxNDAyYWJjNGIyYTc2Yjk3MTlkOTExMDE3YzU5MmFlN2YwYzFlOGQ2YzhlNGYxYjJhM2M0ZDVlNmY3YThiIiwiaW5zdGFuY2UiOiJndy10ZXN0LTEiLCJsZWRnZXJfaGFzaCI6IjAwOThiNWIwYzY5MjQ4NDRkMzcyMjI3MmRjZDhlNDZkNzkxOTc4MDkxZWQwMDgyNjM5NTZhMGFiZDA3OGUyMTciLCJsZWRnZXJfc2VxIjozLCJwaWkiOiJ0b2tlbml6ZTsgcmVkYWN0aW9ucz0yOyBraW5kcz1FTUFJTCxQSE9ORSIsInBvbGljeSI6ImJsb2NrIiwicHJvZmlsZSI6InN0cmljdC1ldSIsInJlY29yZHMiOjEsInJlcSI6IjBmMWUyZDNjNGI1YTY5NzgiLCJyb3V0ZSI6Im5vbmUiLCJydWxlIjoiaW5qZWN0aW9uIiwic2FuZGJveCI6Im5vbmUiLCJ0ZW5hbnQiOiI3IiwidHMiOjE3NjcyMjU2MTAsInZlciI6IjEuODAuMCJ9.7e9338e4dc041bdd9249aaa16d6e48a6083e516ce5851d64d22eadf61f6d5ce9545f1b92f79006d097457b3520dafac0304f4d9fb06ef5d398aa7e703d94bd04",
+    "never recorded, counted as 1": "v1.eyJhZ2VudCI6ImNvZGVyIiwiY29uZmlnX2hhc2giOiI1ZDQxNDAyYWJjNGIyYTc2Yjk3MTlkOTExMDE3YzU5MmFlN2YwYzFlOGQ2YzhlNGYxYjJhM2M0ZDVlNmY3YThiIiwiaW5zdGFuY2UiOiJndy10ZXN0LTEiLCJsZWRnZXJfaGFzaCI6IjNiMGNiMTNjOGRjMWFlMGNlNzVkZjQzMmE1ZDhkMGZmMjJkYWFiYTMyNzJmYTlmNGRjYzZmNjdjYmVkODA4YjEiLCJsZWRnZXJfc2VxIjo0LCJwaWkiOiJ0b2tlbml6ZTsgcmVkYWN0aW9ucz0yOyBraW5kcz1FTUFJTCxQSE9ORSIsInBvbGljeSI6ImFsbG93IiwicHJvZmlsZSI6ImdvdmVybmVkIiwicmVjb3JkcyI6MSwicmVxIjoiYzBmZmVlMDBjMGZmZWUwMCIsInJvdXRlIjoiZnJvbnRpZXIiLCJzYW5kYm94Ijoibm9uZSIsInRlbmFudCI6IjQyIiwidHMiOjE3NjcyMjU2MjAsInZlciI6IjEuODAuMCJ9.b17c8b2ba8d604c36303e27dc8e5359f576276f54d8f078bd95f0ef12373b5367c0e0850e4fb2a2341067da975d9a8db13afba336f7d20cc09522f7bcfd5e60a",
+    "never recorded, counted as 0": "v1.eyJhZ2VudCI6ImNvZGVyIiwiY29uZmlnX2hhc2giOiI1ZDQxNDAyYWJjNGIyYTc2Yjk3MTlkOTExMDE3YzU5MmFlN2YwYzFlOGQ2YzhlNGYxYjJhM2M0ZDVlNmY3YThiIiwiaW5zdGFuY2UiOiJndy10ZXN0LTEiLCJsZWRnZXJfaGFzaCI6IjNiMGNiMTNjOGRjMWFlMGNlNzVkZjQzMmE1ZDhkMGZmMjJkYWFiYTMyNzJmYTlmNGRjYzZmNjdjYmVkODA4YjEiLCJsZWRnZXJfc2VxIjo0LCJwaWkiOiJ0b2tlbml6ZTsgcmVkYWN0aW9ucz0yOyBraW5kcz1FTUFJTCxQSE9ORSIsInBvbGljeSI6ImFsbG93IiwicHJvZmlsZSI6ImdvdmVybmVkIiwicmVjb3JkcyI6MCwicmVxIjoiYzBmZmVlMDBjMGZmZWUwMCIsInJvdXRlIjoiZnJvbnRpZXIiLCJzYW5kYm94Ijoibm9uZSIsInRlbmFudCI6IjQyIiwidHMiOjE3NjcyMjU2MjAsInZlciI6IjEuODAuMCJ9.f7766345e39e8e7aabd598b64a9eee16cfc57df3e0a07454b5703335cb5f824801b9573ac6d22a9cbcf67811e9cbd63204348af88fd36b859b540f9054b62f02",
+    "refused, counted as 0": "v1.eyJhZ2VudCI6ImNvZGVyIiwiY29uZmlnX2hhc2giOiI1ZDQxNDAyYWJjNGIyYTc2Yjk3MTlkOTExMDE3YzU5MmFlN2YwYzFlOGQ2YzhlNGYxYjJhM2M0ZDVlNmY3YThiIiwiaW5zdGFuY2UiOiJndy10ZXN0LTEiLCJsZWRnZXJfaGFzaCI6IjAwOThiNWIwYzY5MjQ4NDRkMzcyMjI3MmRjZDhlNDZkNzkxOTc4MDkxZWQwMDgyNjM5NTZhMGFiZDA3OGUyMTciLCJsZWRnZXJfc2VxIjozLCJwaWkiOiJ0b2tlbml6ZTsgcmVkYWN0aW9ucz0yOyBraW5kcz1FTUFJTCxQSE9ORSIsInBvbGljeSI6ImJsb2NrIiwicHJvZmlsZSI6InN0cmljdC1ldSIsInJlY29yZHMiOjAsInJlcSI6IjBmMWUyZDNjNGI1YTY5NzgiLCJyb3V0ZSI6Im5vbmUiLCJydWxlIjoiaW5qZWN0aW9uIiwic2FuZGJveCI6Im5vbmUiLCJ0ZW5hbnQiOiI3IiwidHMiOjE3NjcyMjU2MTAsInZlciI6IjEuODAuMCJ9.a88463e392e4f84e67dc9c0a360e6a72459850caa780e05dca35397e61e6f97dc37a588191a6033e9b239845f911285fc17e5fb31c602c264d98fc98f3d23c07",
+    "understated": "v1.eyJhZ2VudCI6ImNvZGVyIiwiY29uZmlnX2hhc2giOiI1ZDQxNDAyYWJjNGIyYTc2Yjk3MTlkOTExMDE3YzU5MmFlN2YwYzFlOGQ2YzhlNGYxYjJhM2M0ZDVlNmY3YThiIiwiaW5zdGFuY2UiOiJndy10ZXN0LTEiLCJsZWRnZXJfaGFzaCI6IjVkYmFkNGYzY2RhYzQyNTZjNmI0YzdhMWZhY2NhYzk4N2MzMDMzMjQyODYwNjQ4ZGQwZWM2ZGM2NGU5YTA1MWQiLCJsZWRnZXJfc2VxIjoyLCJwaWkiOiJ0b2tlbml6ZTsgcmVkYWN0aW9ucz0yOyBraW5kcz1FTUFJTCxQSE9ORSIsInBvbGljeSI6ImFsbG93IiwicHJvZmlsZSI6ImdvdmVybmVkIiwicmVjb3JkcyI6MSwicmVxIjoiYTFiMmMzZDRlNWY2MDcxOCIsInJvdXRlIjoiZnJvbnRpZXIiLCJzYW5kYm94Ijoibm9uZSIsInRlbmFudCI6IjQyIiwidHMiOjE3NjcyMjU2MDEsInZlciI6IjEuODAuMCJ9.0a0fbcb0aff11e9bf7416fed7a56fb3a5c0c444be4d5da44ee6c64e0a89e95f02e83c5a3374f29e0a840afa55334aa9d7e2e2f2b573afeb9d8a2de74daeaa107"
+  },
+  "records": {
+    "allowed, both records": {
+      "ok": true
+    },
+    "refused, its record": {
+      "ok": true
+    },
+    "never recorded, counted as 1": {
+      "ok": false,
+      "problem": "a recorded decision is missing"
+    },
+    "never recorded, counted as 0": {
+      "ok": true,
+      "with_passes": {
+        "ok": false,
+        "problem": "audit.passes"
+      }
+    },
+    "refused, counted as 0": {
+      "ok": false,
+      "problem": "did not record a refusal"
+    },
+    "understated": {
+      "ok": false,
+      "problem": "counts only"
+    }
+  }
+}

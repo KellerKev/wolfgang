@@ -1,0 +1,57 @@
+{
+  "description": "Encrypted channel version 2 (specs/06 §5) with every value fixed. Test-only keys and secrets. Nonces are fixed here for reproducibility; real ones are random and never reused.",
+  "handshake": {
+    "pre_shared_secret": "oaa test vector: pre-shared secret",
+    "client_nonce": "aa1cd6ec550b60f9e8c07555021e5005",
+    "ts": 1767225600,
+    "proof_message": "oaa-channel-2 handshake\naa1cd6ec550b60f9e8c07555021e5005\n1767225600",
+    "proof": "8d9bc971c483a341c77d4aa55dc715c08635e2c62918229b0c2cd66543521423",
+    "session_id": "3f6c2a1e-5b7d-4c8e-9f0a-1b2c3d4e5f60",
+    "public_key": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAiXUXwVuHs/DNsB/gCspQ\n7lFXKkRUkUTJdJJuIdny1ouXNjb5qEL8awN/SRxkmSm3+qouWzuowMEjrMVCtVGZ\nwS7f+sBFsofyTtspMahba1GS4UBFJo1PclLko3wewlqf/d3tnU9TWk01rhz+UPGh\nuwLnqLrcKawIpmNXjswXmpAjMLVcrUHu7bT4ggP0jLUQgmfANobCCuQgIjC4bGz/\nv2ruZTfAq4KGtHnb43IJrUdXFdcEg2LqeuPg09mqwCsP8KjZ/f/7XxFPA4a26tW8\nnT/MxBaFkprWqmTNGJ7CexjfmpA2SeUzPoGdhWDoa9ye1YAKGv2Bkc6KzXhRQb47\nbwIDAQAB\n-----END PUBLIC KEY-----\n",
+    "server_pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160",
+    "signed_message": "oaa-channel-2\n3f6c2a1e-5b7d-4c8e-9f0a-1b2c3d4e5f60\n-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAiXUXwVuHs/DNsB/gCspQ\n7lFXKkRUkUTJdJJuIdny1ouXNjb5qEL8awN/SRxkmSm3+qouWzuowMEjrMVCtVGZ\nwS7f+sBFsofyTtspMahba1GS4UBFJo1PclLko3wewlqf/d3tnU9TWk01rhz+UPGh\nuwLnqLrcKawIpmNXjswXmpAjMLVcrUHu7bT4ggP0jLUQgmfANobCCuQgIjC4bGz/\nv2ruZTfAq4KGtHnb43IJrUdXFdcEg2LqeuPg09mqwCsP8KjZ/f/7XxFPA4a26tW8\nnT/MxBaFkprWqmTNGJ7CexjfmpA2SeUzPoGdhWDoa9ye1YAKGv2Bkc6KzXhRQb47\nbwIDAQAB\n-----END PUBLIC KEY-----\n",
+    "server_sig": "9a2f50c1bb75fc8180690f574b6b53e0b1111742ae7e2f0e65d66b202ba0b5b32ae51bffc099c87445d8f4daca690ae22921379ea0489b036bd6031a33a0cb02",
+    "wrapped_secret_bytes_hex": "f80994bc591c7e0bdafed681ead94a34bfb8d609ce9ff39383e4ea2b6b8d31c3",
+    "transcript": "oaa-channel-2\n3f6c2a1e-5b7d-4c8e-9f0a-1b2c3d4e5f60\naa1cd6ec550b60f9e8c07555021e5005\n-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAiXUXwVuHs/DNsB/gCspQ\n7lFXKkRUkUTJdJJuIdny1ouXNjb5qEL8awN/SRxkmSm3+qouWzuowMEjrMVCtVGZ\nwS7f+sBFsofyTtspMahba1GS4UBFJo1PclLko3wewlqf/d3tnU9TWk01rhz+UPGh\nuwLnqLrcKawIpmNXjswXmpAjMLVcrUHu7bT4ggP0jLUQgmfANobCCuQgIjC4bGz/\nv2ruZTfAq4KGtHnb43IJrUdXFdcEg2LqeuPg09mqwCsP8KjZ/f/7XxFPA4a26tW8\nnT/MxBaFkprWqmTNGJ7CexjfmpA2SeUzPoGdhWDoa9ye1YAKGv2Bkc6KzXhRQb47\nbwIDAQAB\n-----END PUBLIC KEY-----\n\n0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160",
+    "salt_hex": "db385e4dc226792fb4158999c5a8d4ed99673ec5922fcf8c1113106c9997ac06",
+    "k_c2s_hex": "0056e9eeb38d145cf4aad5baf2c2f8deb8132a15781e18cf47d6e3c7e22fde12",
+    "k_s2c_hex": "32f9602a59cf4ac9d3985ab924a24c5bc3ab456ac3b79126982f8de21ba6d668",
+    "confirm": "ceb9a4422d28a33b1b62a61cfc33d2ad7342e6a16ea1140c65b8d9d547c7195f"
+  },
+  "request": {
+    "nonce_hex": "8b7b85eaf42838e450102f8d",
+    "plaintext": "{\"messages\":[{\"content\":\"hello\",\"role\":\"user\"}],\"model\":\"m\",\"stream\":true}",
+    "aad": "oaa-channel-2\n3f6c2a1e-5b7d-4c8e-9f0a-1b2c3d4e5f60\nc2s",
+    "sealed_hex": "8b7b85eaf42838e450102f8d0c3d89c25fc704625f1c296cc35681f8465fc39ee39363cecb9ce762941c78eba99be67553e0cffd19ea4fd455210953f569e1afe049d7d29b4f834dcc6e64bc5727b6754f3bb20274236d683208ee58570664759fc84374fa5f"
+  },
+  "unary_response": {
+    "index": 0,
+    "last": true,
+    "plaintext": "{\"choices\":[{\"message\":{\"content\":\"hi\",\"role\":\"assistant\"}}]}",
+    "aad_hex": "6f61612d6368616e6e656c2d320a33663663326131652d356237642d346338652d396630612d3162326333643465356636300a7332630a8b7b85eaf42838e450102f8d0000000001",
+    "sealed_hex": "0b246eafe420e958b53a077bf9155f79885977ce6d85b94e45e7be9cd554a9da362d1c6aecc59ccf9d5ca33f5e14293987f3444688910b6033c867e341c54c2c6981ca0a33ac0e0bfc8e944ef06247f52eb525a030ba765166"
+  },
+  "stream_response": [
+    {
+      "index": 0,
+      "last": false,
+      "plaintext": "data: {\"choices\":[{\"delta\":{\"content\":\"hi\"}}]}\n\n",
+      "aad_hex": "6f61612d6368616e6e656c2d320a33663663326131652d356237642d346338652d396630612d3162326333643465356636300a7332630a8b7b85eaf42838e450102f8d0000000000",
+      "sealed_hex": "4fac52ea1d14a46b0f6f7339c9fb79c5f0ea0284660e7c9399cc3be4c7d664bc11ff784af05d8f20969d3d56fa26ad01a0a74164c902af9a806d80961dc780f648d85d4399d8d8bee76cad99"
+    },
+    {
+      "index": 1,
+      "last": false,
+      "plaintext": "data: [DONE]\n\n",
+      "aad_hex": "6f61612d6368616e6e656c2d320a33663663326131652d356237642d346338652d396630612d3162326333643465356636300a7332630a8b7b85eaf42838e450102f8d0000000100",
+      "sealed_hex": "6c2b73b08e77c5c9739d529eee500cfb9e8af2423055ceb62c3d6e66109111d2d3c722952e2476512f0f"
+    },
+    {
+      "index": 2,
+      "last": true,
+      "plaintext": "",
+      "aad_hex": "6f61612d6368616e6e656c2d320a33663663326131652d356237642d346338652d396630612d3162326333643465356636300a7332630a8b7b85eaf42838e450102f8d0000000201",
+      "sealed_hex": "da7dbd08ac29c5138741904ff2b79d2b60878c85ccad444b5d0e799c"
+    }
+  ]
+}

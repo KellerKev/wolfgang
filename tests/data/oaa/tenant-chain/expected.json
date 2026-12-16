@@ -1,0 +1,118 @@
+{
+  "description": "Tenant chains (specs/01 §5.3) and receipts that pin a tenant's head (specs/03 §1). Test-only key; never edit these files.",
+  "instance_pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160",
+  "tenant": "42",
+  "receipts": [
+    "v1.eyJhZ2VudCI6ImNvZGVyIiwiY29uZmlnX2hhc2giOiI1ZDQxNDAyYWJjNGIyYTc2Yjk3MTlkOTExMDE3YzU5MmFlN2YwYzFlOGQ2YzhlNGYxYjJhM2M0ZDVlNmY3YThiIiwiaW5zdGFuY2UiOiJndy10ZXN0LTEiLCJsZWRnZXJfaGFzaCI6ImI0OGMwMWIwNDFjY2YwOWY5MWE5NTUyMzUxN2RlMWEwYzAwNGE2MTBiNTg1YmY5MjAwNWQ5ZjgwMTExZjlmMDMiLCJsZWRnZXJfc2VxIjoyLCJwaWkiOiJub25lIiwicG9saWN5IjoiYWxsb3ciLCJwcm9maWxlIjoiZ292ZXJuZWQiLCJyZXEiOiIxMWFhMjJiYjMzY2M0NGRkIiwicm91dGUiOiJmcm9udGllciIsInNhbmRib3giOiJub25lIiwidGVuYW50IjoiNDIiLCJ0ZW5hbnRfaGFzaCI6ImI0OGMwMWIwNDFjY2YwOWY5MWE5NTUyMzUxN2RlMWEwYzAwNGE2MTBiNTg1YmY5MjAwNWQ5ZjgwMTExZjlmMDMiLCJ0ZW5hbnRfc2VxIjoxLCJ0cyI6MTc2NzIyOTIwMSwidmVyIjoiMS4yNi4wIn0.02238be6532477e69b32a97b15375c81d7585669b039cb0f99b95330823ab44e87d61f41b171375c6e512d960b046db95103fc3eeac5d3ff150de8c986f73e01",
+    "v1.eyJhZ2VudCI6ImNvZGVyIiwiY29uZmlnX2hhc2giOiI1ZDQxNDAyYWJjNGIyYTc2Yjk3MTlkOTExMDE3YzU5MmFlN2YwYzFlOGQ2YzhlNGYxYjJhM2M0ZDVlNmY3YThiIiwiaW5zdGFuY2UiOiJndy10ZXN0LTEiLCJsZWRnZXJfaGFzaCI6IjdiZDQzZTMzOWZiZmRlMDQ4ZDg0ZTg2ZjRmYjU3N2Y0NWZkYjgzMDI2MjlmYWRiZjRkNDYwNzc1MmUxNDU1ZmIiLCJsZWRnZXJfc2VxIjo0LCJwaWkiOiJub25lIiwicG9saWN5IjoiYmxvY2siLCJwcm9maWxlIjoiZ292ZXJuZWQiLCJyZXEiOiIyMmJiMzNjYzQ0ZGQ1NWVlIiwicm91dGUiOiJub25lIiwicnVsZSI6ImV4ZmlsdHJhdGlvbiIsInNhbmRib3giOiJub25lIiwidGVuYW50IjoiNDIiLCJ0ZW5hbnRfaGFzaCI6IjdiZDQzZTMzOWZiZmRlMDQ4ZDg0ZTg2ZjRmYjU3N2Y0NWZkYjgzMDI2MjlmYWRiZjRkNDYwNzc1MmUxNDU1ZmIiLCJ0ZW5hbnRfc2VxIjoyLCJ0cyI6MTc2NzIyOTIxMCwidmVyIjoiMS4yNi4wIn0.b1e1ac752ece0dc9c5da79fbdb86a5e2adb46f5f3bb8c22d7300ecfa1bf7179486a54bb2416445da015bb52501c1bb8644a686f061fa2a1628f9f6957e674704",
+    "v1.eyJhZ2VudCI6ImNvZGVyIiwiY29uZmlnX2hhc2giOiI1ZDQxNDAyYWJjNGIyYTc2Yjk3MTlkOTExMDE3YzU5MmFlN2YwYzFlOGQ2YzhlNGYxYjJhM2M0ZDVlNmY3YThiIiwiaW5zdGFuY2UiOiJndy10ZXN0LTEiLCJsZWRnZXJfaGFzaCI6ImU1YmI2OTczN2Y2MzE1ZTVhODk0Mzg3OTYzYjYxNjlkMTQ4ZjQwZDFmN2IzODQ3ZjUzMTI2ZGY1NjJlNzEwOTAiLCJsZWRnZXJfc2VxIjo3LCJwaWkiOiJub25lIiwicG9saWN5IjoiYWxsb3ciLCJwcm9maWxlIjoiZ292ZXJuZWQiLCJyZXEiOiIzM2NjNDRkZDU1ZWU2NmZmIiwicm91dGUiOiJmcm9udGllciIsInNhbmRib3giOiJub25lIiwidGVuYW50IjoiNDIiLCJ0ZW5hbnRfaGFzaCI6ImU1YmI2OTczN2Y2MzE1ZTVhODk0Mzg3OTYzYjYxNjlkMTQ4ZjQwZDFmN2IzODQ3ZjUzMTI2ZGY1NjJlNzEwOTAiLCJ0ZW5hbnRfc2VxIjozLCJ0cyI6MTc2NzIyOTIzMCwidmVyIjoiMS4yNi4wIn0.e216a2aaa46d8ba0d9b2508a4686bd83cdb5a14575f945866d28d7fb7dec287ec5f09bed0d97e78f61695f149e58c3321b6f814b81cfa53f13e1c1e677086a08"
+  ],
+  "pinned": [
+    {
+      "tenant_seq": 1,
+      "tenant_hash": "b48c01b041ccf09f91a95523517de1a0c004a610b585bf92005d9f80111f9f03"
+    },
+    {
+      "tenant_seq": 2,
+      "tenant_hash": "7bd43e339fbfde048d84e86f4fb577f45fdb8302629fadbf4d4607752e1455fb"
+    },
+    {
+      "tenant_seq": 3,
+      "tenant_hash": "e5bb69737f6315e5a894387963b6169d148f40d1f7b3847f53126df562e71090"
+    }
+  ],
+  "ledger_cases": {
+    "ledger.jsonl": {
+      "mode": "full",
+      "ok": true,
+      "entries": 8
+    },
+    "tenant-42.jsonl": {
+      "mode": "tenant",
+      "ok": true,
+      "entries": 4,
+      "tenant_range": [
+        0,
+        3
+      ]
+    },
+    "tenant-42.jsonl (slice mode)": {
+      "mode": "slice",
+      "ok": true,
+      "entries": 4
+    },
+    "tenant-42-omitted.jsonl (slice mode)": {
+      "mode": "slice",
+      "ok": true,
+      "entries": 3
+    },
+    "tenant-42-omitted.jsonl": {
+      "mode": "tenant",
+      "ok": false,
+      "error": "left out"
+    },
+    "tenant-42-cut.jsonl": {
+      "mode": "tenant",
+      "ok": true,
+      "entries": 3,
+      "tenant_range": [
+        0,
+        2
+      ]
+    },
+    "tenant-42-later.jsonl": {
+      "mode": "tenant",
+      "ok": true,
+      "entries": 2,
+      "tenant_range": [
+        2,
+        3
+      ]
+    },
+    "ledger.jsonl (tenant mode)": {
+      "mode": "tenant",
+      "ok": false,
+      "error": "not a record of tenant 42"
+    },
+    "resequenced.jsonl": {
+      "mode": "full",
+      "ok": false,
+      "error": "tenant 42"
+    },
+    "before-links.jsonl": {
+      "mode": "full",
+      "ok": true,
+      "entries": 8
+    },
+    "links-wrong.jsonl": {
+      "mode": "full",
+      "ok": false,
+      "error": "tprev_seq"
+    }
+  },
+  "audit_cases": {
+    "ledger.jsonl": {
+      "mode": "full",
+      "ok": true,
+      "checked": 3,
+      "tenant_checked": 3
+    },
+    "tenant-42.jsonl": {
+      "mode": "tenant",
+      "ok": true,
+      "checked": 3,
+      "tenant_checked": 3
+    },
+    "tenant-42-cut.jsonl": {
+      "mode": "tenant",
+      "ok": false,
+      "tenant_checked": 2,
+      "problem": "cut short"
+    },
+    "tenant-42-omitted.jsonl": {
+      "mode": "tenant",
+      "ok": false,
+      "ledger_fails": true
+    }
+  }
+}

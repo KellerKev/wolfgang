@@ -1,0 +1,62 @@
+{
+  "description": "Evidence packs sealed by a gateway (specs/13): a pack with the gateway's posture, one without, one edited after sealing, one whose posture is a receipt body signed by the same key, one whose posture claims a later ledger position than its seal; the ledger holding the seals, a tenant's slice of it, and the ledger cut before the first seal. Test-only keys; never edit these files.",
+  "instance_pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160",
+  "other_pubkey": "cd64c3c4cdfe4dbb0e3c800682d86f68afb7f9ba8f29781fac7de666674b275a",
+  "cases": {
+    "pack.json": {
+      "ok": true,
+      "tenant": "42",
+      "seq": 5,
+      "tseq": 2,
+      "pack_sha256": "46c6ccac6f7367060d59008f1229e5f9562e00a1403d5efaa0bf6e8f048e954c",
+      "posture": true
+    },
+    "pack.json (another key)": {
+      "pubkey": "other",
+      "ok": false,
+      "error": "not signed by the pinned key"
+    },
+    "pack.json (tenant 7)": {
+      "expect_tenant": "7",
+      "ok": false,
+      "error": "sealed for tenant 42"
+    },
+    "pack.json (ledger)": {
+      "ledger": "ledger.jsonl",
+      "ok": true
+    },
+    "pack.json (ledger, tenant 42)": {
+      "ledger": "ledger.jsonl",
+      "expect_tenant": "42",
+      "ok": true
+    },
+    "pack.json (tenant slice)": {
+      "ledger": "tenant-42.jsonl",
+      "expect_tenant": "42",
+      "ok": true
+    },
+    "pack.json (ledger cut short)": {
+      "ledger": "ledger-cut.jsonl",
+      "ok": false,
+      "error": "before the seal's record"
+    },
+    "pack-no-posture.json": {
+      "ok": true,
+      "tenant": "42",
+      "seq": 6,
+      "posture": false
+    },
+    "pack-edited.json": {
+      "ok": false,
+      "error": "the pack was changed"
+    },
+    "pack-receipt-as-posture.json": {
+      "ok": false,
+      "error": "not a posture attestation"
+    },
+    "pack-posture-after-seal.json": {
+      "ok": false,
+      "error": "later ledger position"
+    }
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "description": "Receipts that pin the ledger head, and the outcome of auditing each ledger against them (specs/03 §4). Test-only key.",
+  "instance_pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160",
+  "receipts": [
+    "v1.eyJhZ2VudCI6ImNvZGVyIiwiY29uZmlnX2hhc2giOiI1ZDQxNDAyYWJjNGIyYTc2Yjk3MTlkOTExMDE3YzU5MmFlN2YwYzFlOGQ2YzhlNGYxYjJhM2M0ZDVlNmY3YThiIiwiaW5zdGFuY2UiOiJndy10ZXN0LTEiLCJsZWRnZXJfaGFzaCI6IjVkYmFkNGYzY2RhYzQyNTZjNmI0YzdhMWZhY2NhYzk4N2MzMDMzMjQyODYwNjQ4ZGQwZWM2ZGM2NGU5YTA1MWQiLCJsZWRnZXJfc2VxIjoyLCJwaWkiOiJ0b2tlbml6ZTsgcmVkYWN0aW9ucz0yOyBraW5kcz1FTUFJTCxQSE9ORSIsInBvbGljeSI6ImFsbG93IiwicHJvZmlsZSI6ImdvdmVybmVkIiwicm91dGUiOiJmcm9udGllciIsInNhbmRib3giOiJub25lIiwidGVuYW50IjoiNDIiLCJ0cyI6MTc2NzIyNTYwMSwidmVyIjoiMS4yNC4wIn0.a9c19cf9d3a53b9ebff8dac9dd7acef1423be6138f8f3d6c9922fb515993eeb4f8021fb22b3007de89c19193a943650956103fcde9578441f5d095a47cf96b07",
+    "v1.eyJhZ2VudCI6ImNvZGVyIiwiY29uZmlnX2hhc2giOiI1ZDQxNDAyYWJjNGIyYTc2Yjk3MTlkOTExMDE3YzU5MmFlN2YwYzFlOGQ2YzhlNGYxYjJhM2M0ZDVlNmY3YThiIiwiaW5zdGFuY2UiOiJndy10ZXN0LTEiLCJsZWRnZXJfaGFzaCI6IjAwOThiNWIwYzY5MjQ4NDRkMzcyMjI3MmRjZDhlNDZkNzkxOTc4MDkxZWQwMDgyNjM5NTZhMGFiZDA3OGUyMTciLCJsZWRnZXJfc2VxIjozLCJwaWkiOiJ0b2tlbml6ZTsgcmVkYWN0aW9ucz0yOyBraW5kcz1FTUFJTCxQSE9ORSIsInBvbGljeSI6ImFsbG93IiwicHJvZmlsZSI6ImdvdmVybmVkIiwicm91dGUiOiJmcm9udGllciIsInNhbmRib3giOiJub25lIiwidGVuYW50IjoiNDIiLCJ0cyI6MTc2NzIyNTYxMSwidmVyIjoiMS4yNC4wIn0.288ee8dcadba7675b0fb2baf298557d4bef4a90b2f09d6058a9a367bede4479afb7f7036acc9e17fa3883d6026f12673444265734c34f8d5ac4bb2b36cb4020f",
+    "v1.eyJhZ2VudCI6ImNvZGVyIiwiY29uZmlnX2hhc2giOiI1ZDQxNDAyYWJjNGIyYTc2Yjk3MTlkOTExMDE3YzU5MmFlN2YwYzFlOGQ2YzhlNGYxYjJhM2M0ZDVlNmY3YThiIiwiaW5zdGFuY2UiOiJndy10ZXN0LTEiLCJsZWRnZXJfaGFzaCI6IjNiMGNiMTNjOGRjMWFlMGNlNzVkZjQzMmE1ZDhkMGZmMjJkYWFiYTMyNzJmYTlmNGRjYzZmNjdjYmVkODA4YjEiLCJsZWRnZXJfc2VxIjo0LCJwaWkiOiJ0b2tlbml6ZTsgcmVkYWN0aW9ucz0yOyBraW5kcz1FTUFJTCxQSE9ORSIsInBvbGljeSI6ImFsbG93IiwicHJvZmlsZSI6ImdvdmVybmVkIiwicm91dGUiOiJmcm9udGllciIsInNhbmRib3giOiJub25lIiwidGVuYW50IjoiNDIiLCJ0cyI6MTc2NzIyNTYyMSwidmVyIjoiMS4yNC4wIn0.f50e7d03f8bf7c6ac5253d166b19631f8b05814cff999dc1f4b43b328f0eddfd693bc5022c195444c24e27abe98f02407f4484683491f15a114ded4f5f72ed03"
+  ],
+  "pinned": [
+    {
+      "ledger_seq": 2,
+      "ledger_hash": "5dbad4f3cdac4256c6b4c7a1faccac987c3033242860648dd0ec6dc64e9a051d"
+    },
+    {
+      "ledger_seq": 3,
+      "ledger_hash": "0098b5b0c6924844d3722272dcd8e46d791978091ed008263956a0abd078e217"
+    },
+    {
+      "ledger_seq": 4,
+      "ledger_hash": "3b0cb13c8dc1ae0ce75df432a5d8d0ff22daaba3272fa9f4dcc6f67cbed808b1"
+    }
+  ],
+  "cases": {
+    "ledger/valid.jsonl": {
+      "mode": "full",
+      "ok": true,
+      "checked": 3
+    },
+    "ledger/late-record.jsonl": {
+      "mode": "full",
+      "ok": true,
+      "checked": 3
+    },
+    "ledger/tenant-42-slice.jsonl": {
+      "mode": "slice",
+      "ok": true,
+      "checked": 2,
+      "not_checkable": 1
+    },
+    "ledger/truncated-tail.jsonl": {
+      "mode": "full",
+      "ok": false,
+      "checked": 2,
+      "problem_receipts": [
+        3
+      ]
+    },
+    "ledger/rewritten.jsonl": {
+      "mode": "full",
+      "ok": false,
+      "checked": 1,
+      "problem_receipts": [
+        2,
+        3
+      ]
+    },
+    "ledger/tampered.jsonl": {
+      "mode": "full",
+      "ok": false,
+      "ledger_fails": true
+    }
+  }
+}

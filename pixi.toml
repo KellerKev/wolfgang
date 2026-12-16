@@ -1,0 +1,69 @@
+[workspace]
+name = "wolfgang"
+version = "0.1.0"
+description = "The security- and privacy-first agent harness: signed checks on every request (OAA), encrypted tools (SMCP), private memory, any model"
+authors = ["Kevin Keller <kellerkev@gmail.com>"]
+license = "MIT"
+license-file = "LICENSE"
+homepage = "https://kevinkeller.org"
+repository = "https://github.com/KellerKev/wolfgang"
+channels = ["conda-forge"]
+platforms = ["osx-arm64", "osx-64", "linux-64", "linux-aarch64"]
+
+[dependencies]
+python = "3.12.*"
+
+[pypi-dependencies]
+requests = ">=2.34.2"
+pyjwt = ">=2.15.1"
+cryptography = ">=51.0.1"
+rich = ">=14.3.4"
+textual = ">=8.2.8"
+# MCP client (wolfgang/core/mcp.py) and what it and the SMCP transport import directly.
+mcp = ">=2.3.0"
+anyio = ">=4.16.0"
+httpx = ">=0.29.0"
+# Skill manifests (YAML), vector maths for memory and the classifier, and its tokenizer.
+pyyaml = ">=6.0.4"
+numpy = ">=2.5.5"
+tokenizers = ">=0.23.3"
+tomli-w = ">=1.2.0"
+# The test suite runs in the default environment (pixi run test).
+pytest = ">=9.2.0"
+# WebSocket client — required by the optional smcp transport (path-imported).
+websockets = ">=17.4"
+# Optional graph-memory layer (import-guarded; the agent runs without it).
+# rev-pinned: unpinned git deps float to HEAD on relock (supply-chain/reproducibility);
+# bump the rev deliberately when upgrading.
+zettelkasten-memory = { git = "https://github.com/KellerKev/zettelkasten-memory.git", rev = "f390bdc" }
+# Native lakehouse/database query tool (import-guarded; disable via [lakesh] enabled=false).
+# DuckDB-powered SQL over Iceberg REST catalogs, DuckLake metastores, files, and databases.
+lakesh = { git = "https://github.com/KellerKev/lakesh.git", rev = "ebfb70c4ff8ec84af08c2ba002a1dac573714957" }
+# Runtime of the prompt guard's small classifier models (wolfgang/plugins/content_guard/classifier.py;
+# import-guarded, the models themselves download only on /guard prompt download).
+onnxruntime = ">=1.23.2, <2"
+# `wolfgang update`: version comparison, and PyPI's signed provenance of a release (PEP 740).
+packaging = ">=24.2"
+pypi-attestations = ">=0.0.32"
+
+# Provider plugins (dropped into plugins/) bring their own dependencies; core ships
+# with none of them. The default install runs local / OpenAI-compatible models.
+
+[environments]
+default = { features = [], solve-group = "main" }
+# Alias of default (kept so existing `pixi run -e minimal …` commands still work).
+minimal = { features = [], solve-group = "main" }
+
+[tasks]
+start = "python -m wolfgang"
+tui = "python -m wolfgang"
+cli = "python -m wolfgang --no-tui"
+guard = "python -m wolfgang guard"
+test = "pytest -q"
+smoke = "python -c \"from wolfgang import app; print('OK')\""
+secrets = "python -m wolfgang secrets"
+provider = "python -m wolfgang provider"
+sandbox = "python -m wolfgang sandbox"
+sandbox-build = "python -m wolfgang sandbox build"
+# Refresh the vendored OAA verifier and vectors: pixi run oaa-sync <OAA checkout>
+oaa-sync = "python scripts/oaa_sync.py"

@@ -1,0 +1,255 @@
+{
+  "description": "Governance statements for a caller (specs/02 §5). Test-only key.",
+  "instance_pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160",
+  "cases": {
+    "refuses": {
+      "keeps_private_turns": true,
+      "document": {
+        "statement": {
+          "kind": "governance",
+          "ts": 1767225600,
+          "instance": "gw-test-1",
+          "ver": "1.30.0",
+          "config_hash": "5d41402abc4b2a76b9719d911017c592ae7f0c1e8d6c8e4f1b2a3c4d5e6f7a8b",
+          "private_turns": {
+            "honoured": true,
+            "from": "restricted",
+            "kept_on": [],
+            "otherwise": "refuse"
+          },
+          "policy": {
+            "enabled": true,
+            "require_attestation": true
+          },
+          "pii": {
+            "enabled": true
+          },
+          "profile": "secure",
+          "tenant": "42"
+        },
+        "sig": "70acd1caf9f1d0c164575630799f2dd42c6d0f0d1eecec4c30fac82ea7db42be34b5abb7361e79c0a80e40e2df412c8d0a2bbf10778f39834ff678021590a806",
+        "pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160"
+      }
+    },
+    "forwards": {
+      "keeps_private_turns": false,
+      "document": {
+        "statement": {
+          "kind": "governance",
+          "ts": 1767225600,
+          "instance": "gw-test-1",
+          "ver": "1.30.0",
+          "config_hash": "5d41402abc4b2a76b9719d911017c592ae7f0c1e8d6c8e4f1b2a3c4d5e6f7a8b",
+          "private_turns": {
+            "honoured": true,
+            "from": "confidential",
+            "kept_on": [
+              "local"
+            ],
+            "otherwise": "forward"
+          },
+          "policy": {
+            "enabled": true,
+            "require_attestation": true
+          },
+          "pii": {
+            "enabled": true
+          }
+        },
+        "sig": "a8674e1e77100d6b00b42154054fd75ea18cf0eb1f3f5490a291b6c24a45487bef07cc613ea975d98065c7d39be656021cc21cbf1501be4f7a845ccd493c920d",
+        "pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160"
+      }
+    },
+    "customer model": {
+      "keeps_private_turns": true,
+      "document": {
+        "statement": {
+          "kind": "governance",
+          "ts": 1767225600,
+          "instance": "gw-test-1",
+          "ver": "1.30.0",
+          "config_hash": "5d41402abc4b2a76b9719d911017c592ae7f0c1e8d6c8e4f1b2a3c4d5e6f7a8b",
+          "private_turns": {
+            "honoured": true,
+            "from": "confidential",
+            "kept_on": [
+              "guard"
+            ],
+            "otherwise": "forward"
+          },
+          "policy": {
+            "enabled": true,
+            "require_attestation": true
+          },
+          "pii": {
+            "enabled": true
+          },
+          "profile": "secure",
+          "tenant": "42"
+        },
+        "sig": "7858ed9b3c8be631c01e1646b4b25b8d2d7bb633cd74614bc381476276c00b159684a5bef818b9a20f79223c50e9291aa35d4d4060308f30a19b77cdc8bec00a",
+        "pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160"
+      }
+    },
+    "customer model, warn mode": {
+      "keeps_private_turns": true,
+      "document": {
+        "statement": {
+          "kind": "governance",
+          "ts": 1767225600,
+          "instance": "gw-test-1",
+          "ver": "1.30.0",
+          "config_hash": "5d41402abc4b2a76b9719d911017c592ae7f0c1e8d6c8e4f1b2a3c4d5e6f7a8b",
+          "private_turns": {
+            "honoured": true,
+            "from": "confidential",
+            "kept_on": [
+              "guard"
+            ],
+            "otherwise": "forward"
+          },
+          "policy": {
+            "enabled": true,
+            "require_attestation": false
+          },
+          "pii": {
+            "enabled": true
+          },
+          "profile": "warn",
+          "tenant": "42"
+        },
+        "sig": "2ef61fe72a66d195a0830d7262acb858d809c3361540470f0dbb1523f74505e9755d4313f04506278e61920cc64889514a2fd0f1938df6dd8915f0e14c2bcd06",
+        "pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160"
+      }
+    },
+    "ignores the label": {
+      "keeps_private_turns": false,
+      "document": {
+        "statement": {
+          "kind": "governance",
+          "ts": 1767225600,
+          "instance": "gw-test-1",
+          "ver": "1.30.0",
+          "config_hash": "5d41402abc4b2a76b9719d911017c592ae7f0c1e8d6c8e4f1b2a3c4d5e6f7a8b",
+          "private_turns": {
+            "honoured": false,
+            "from": "confidential",
+            "kept_on": [],
+            "otherwise": "refuse"
+          },
+          "policy": {
+            "enabled": true,
+            "require_attestation": true
+          },
+          "pii": {
+            "enabled": true
+          }
+        },
+        "sig": "fb153c5b497ebf0d762873bc11065e0dba153dabe29a0b8000620634c2dd2f82fc6b46eeafd5520618f392aa6e9ab899e7db97339bf639d80129b117411cb402",
+        "pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160"
+      }
+    },
+    "operator-run guard": {
+      "keeps_private_turns": false,
+      "document": {
+        "statement": {
+          "kind": "governance",
+          "ts": 1767225600,
+          "instance": "gw-test-1",
+          "ver": "1.30.0",
+          "config_hash": "5d41402abc4b2a76b9719d911017c592ae7f0c1e8d6c8e4f1b2a3c4d5e6f7a8b",
+          "private_turns": {
+            "honoured": true,
+            "from": "confidential",
+            "kept_on": [
+              "guard_hosted"
+            ],
+            "otherwise": "refuse"
+          },
+          "policy": {
+            "enabled": true,
+            "require_attestation": true
+          },
+          "pii": {
+            "enabled": true
+          },
+          "profile": "secure",
+          "tenant": "42"
+        },
+        "sig": "5bbe62a399e7c201aa63604bf2044b33bacecc54bd363617ffcb3cf2368144383e12d95889b298b8c1614ae1bc5329879646e4e589ae496ea394fbf56301dd0a",
+        "pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160"
+      }
+    },
+    "device with a floor": {
+      "keeps_private_turns": true,
+      "document": {
+        "statement": {
+          "kind": "governance",
+          "ts": 1767225600,
+          "instance": "gw-test-1",
+          "ver": "1.30.0",
+          "config_hash": "5d41402abc4b2a76b9719d911017c592ae7f0c1e8d6c8e4f1b2a3c4d5e6f7a8b",
+          "private_turns": {
+            "honoured": true,
+            "from": "confidential",
+            "kept_on": [],
+            "otherwise": "refuse",
+            "floor": "private"
+          },
+          "policy": {
+            "enabled": true,
+            "require_attestation": true
+          },
+          "pii": {
+            "enabled": true
+          },
+          "profile": "plain",
+          "tenant": "6",
+          "agent": {
+            "id": "device-1",
+            "key_fp": "3f9a0c1e5b7d2a46"
+          },
+          "audit": {
+            "passes": true
+          },
+          "untrusted_scan": "off"
+        },
+        "sig": "bcc63b857f8752c2adfae4a3e017210c42c30b406e4cd676624f92d45e3e0eaf47b35ff82c9290b17c5c2eb37752dc55afc33a8048d2ba773dfd84dbc9c50502",
+        "pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160"
+      }
+    },
+    "required sandbox": {
+      "keeps_private_turns": true,
+      "document": {
+        "statement": {
+          "kind": "governance",
+          "ts": 1767225600,
+          "instance": "gw-test-1",
+          "ver": "1.30.0",
+          "config_hash": "5d41402abc4b2a76b9719d911017c592ae7f0c1e8d6c8e4f1b2a3c4d5e6f7a8b",
+          "private_turns": {
+            "honoured": true,
+            "from": "confidential",
+            "kept_on": [],
+            "otherwise": "refuse"
+          },
+          "policy": {
+            "enabled": false,
+            "require_attestation": true
+          },
+          "pii": {
+            "enabled": true
+          },
+          "profile": "plain",
+          "tenant": "42",
+          "agent": {
+            "id": "agent-7",
+            "key_fp": "7c2e94a01b5d3f68"
+          }
+        },
+        "sig": "8c9fd7402644c599de14f3029c5aa72973dd386812a93075085785dd69c80070ff66fa527e5a105aeca2b19287bfae8f973c872f41cd6c3b6d114103a8f75306",
+        "pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160"
+      }
+    }
+  }
+}

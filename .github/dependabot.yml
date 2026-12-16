@@ -1,0 +1,13 @@
+# GitHub Actions versions and the sandbox image's base digest. Python dependencies are locked by
+# pixi (pixi.lock), which Dependabot does not read; CI's audit job scans them against the OSV
+# database on every push.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /wolfgang/sandbox
+    schedule:
+      interval: weekly

@@ -1,0 +1,20 @@
+[
+  {
+    "cosignature": {
+      "kind": "cosignature",
+      "witness": "w1.example",
+      "ts": 1767225319,
+      "checkpoint": {
+        "kind": "checkpoint",
+        "log": "gateway.example/gw-test-1",
+        "seq": 4,
+        "hash": "3b0cb13c8dc1ae0ce75df432a5d8d0ff22daaba3272fa9f4dcc6f67cbed808b1",
+        "ts": 1767225625
+      },
+      "checkpoint_sig": "6bacf019115a7b3d939756846704e0293bc3ef2ce20236c9a22dba3aabbcd2dfcb4e067bfc96fc5eb162416c52c0ca133f2c5a432fdca37626773fe9f28aa30f",
+      "checkpoint_pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160"
+    },
+    "sig": "33326f533ab4b6d141bebbf07f81663ccb9ea93ca4eb88a692fba23467d34ae13515ec4174cab6cec7ffecca4e85f65364ab0ae855b8ee4ac825339b32fa9e01",
+    "pubkey": "1fd8aebcb691826ec0ebba74bc258e0c271cd64c2663f4ee8aa308241ed4211e"
+  }
+]

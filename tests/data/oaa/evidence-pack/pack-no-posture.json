@@ -1,0 +1,46 @@
+{
+  "kind": "example-evidence-pack",
+  "version": 1,
+  "generated": "2026-01-01T04:01:00Z",
+  "statement": "Evidence the issuer can show for one account. Counts and settings only.",
+  "facts": {
+    "records": 2,
+    "allowed": 1,
+    "refused": 1,
+    "account_rules": [
+      "INTERNAL_DETAIL"
+    ],
+    "pack": 2
+  },
+  "gateway_posture": null,
+  "seal": {
+    "record": {
+      "agent_id": "control-plane",
+      "caller": null,
+      "decision": null,
+      "detail": null,
+      "handle": null,
+      "on_behalf_of": null,
+      "profile": null,
+      "purpose": null,
+      "req": null,
+      "result": "ok",
+      "role": null,
+      "target": null,
+      "tenant": "42",
+      "ts": 1767240061,
+      "action": "evidence_pack_issued",
+      "pack_sha256": "042c91bb2172c745cd85e4ed5b2bb2d50ecfc2e9a2c5ced0626467be762efa3b",
+      "seq": 6,
+      "prev": "94f20be6e5626284493dea650cdb2df6256bb0d1734822714b2ce0adf5165bbd",
+      "prev_ts": 1767240060,
+      "tseq": 3,
+      "tprev": "94f20be6e5626284493dea650cdb2df6256bb0d1734822714b2ce0adf5165bbd",
+      "tprev_seq": 5,
+      "tprev_ts": 1767240060,
+      "hash": "45800d34e982d766624300a6705864826b59bdf9f01dfe0183b8154bf47c88b1",
+      "sig": "f9914d80068b84da95fc4c059028cd31d56aa56858e1c8b0aeabddcdc66e6cb61044891f0656c09be4487a96d90dd552db208f296c19c82113cf8edc5ec63901"
+    },
+    "keys": "https://gateway.example/.well-known/oaa-instance-keys.json"
+  }
+}

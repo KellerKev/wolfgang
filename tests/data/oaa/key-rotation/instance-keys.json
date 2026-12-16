@@ -1,0 +1,51 @@
+{
+  "current": "d1accfc18d5281174ec427935a17fa3b7c1fff226bb9fd9430dcfb0ca3eb6440",
+  "rotations": [
+    {
+      "agent_id": "operator",
+      "caller": null,
+      "decision": "rotate",
+      "detail": "the instance key was rotated: records after this one are signed with new_pubkey",
+      "handle": null,
+      "on_behalf_of": null,
+      "profile": null,
+      "purpose": null,
+      "req": null,
+      "result": "ok",
+      "role": null,
+      "target": null,
+      "tenant": null,
+      "ts": 1767229202,
+      "action": "key_rotated",
+      "old_pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160",
+      "new_pubkey": "d950e18cfeb3f7177a34e70b1d929d55455e5cfb8de894cd2d32995138d99763",
+      "seq": 3,
+      "prev": "b48c01b041ccf09f91a95523517de1a0c004a610b585bf92005d9f80111f9f03",
+      "hash": "69d2f3a23f85631180cc2b7dc0f99794c83aafd83ed6203bcb8db9ce251fdae5",
+      "sig": "c96c42387b73172225e74a7db8dd5494d125f5737ceaa636d4642c1abd5139ddb6de8e47fa9e390ddb5d2b96c967af0e6ea87ae9b81610352dabcd7b7a02010a"
+    },
+    {
+      "agent_id": "operator",
+      "caller": null,
+      "decision": "rotate",
+      "detail": "the instance key was rotated: records after this one are signed with new_pubkey",
+      "handle": null,
+      "on_behalf_of": null,
+      "profile": null,
+      "purpose": null,
+      "req": null,
+      "result": "ok",
+      "role": null,
+      "target": null,
+      "tenant": null,
+      "ts": 1767229216,
+      "action": "key_rotated",
+      "old_pubkey": "d950e18cfeb3f7177a34e70b1d929d55455e5cfb8de894cd2d32995138d99763",
+      "new_pubkey": "d1accfc18d5281174ec427935a17fa3b7c1fff226bb9fd9430dcfb0ca3eb6440",
+      "seq": 7,
+      "prev": "7ab45368432c70c0c421e162d01f8ad86ec0120819b91a5e006b0d86d304ad4d",
+      "hash": "82bad90794bc38f46d103f3ff9d8d0d08ee63209ea39b76413d5fe44bb4abe96",
+      "sig": "c4fbfa80a9b88b5ca19c4f5fbf56da8fe8abc09e0842d5d235e1efc63726f07d940d7023a4ae6c257a72f2a2672a6b8ed32c85cca5d0040f0d74494928d47308"
+    }
+  ]
+}

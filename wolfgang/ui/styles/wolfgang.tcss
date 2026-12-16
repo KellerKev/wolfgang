@@ -1,0 +1,349 @@
+/* wolfgang / Wolfgang — Textual TUI stylesheet */
+
+$brand_blue: #29b5e8;
+$brand_blue_dim: #1a7a9e;
+
+* {
+    scrollbar-color: ansi_black;
+    scrollbar-color-hover: ansi_bright_black;
+    scrollbar-color-active: ansi_bright_black;
+    scrollbar-background: transparent;
+    scrollbar-background-hover: transparent;
+    scrollbar-background-active: transparent;
+    scrollbar-size: 1 1;
+}
+
+Screen {
+    background: transparent;
+}
+
+/* --- Header / Banner --- */
+
+#header-bar {
+    dock: top;
+    width: 100%;
+    height: 1;
+    background: $brand_blue;
+    color: #ffffff;
+    text-style: bold;
+    content-align: left middle;
+    padding: 0 1;
+}
+
+/* --- Chat Area --- */
+
+#chat-scroll {
+    height: 1fr;
+    width: 100%;
+    background: transparent;
+    padding: 0 1;
+}
+
+#messages {
+    layout: stream;
+    width: 100%;
+    height: auto;
+    min-height: 1;
+}
+
+/* --- Input Area --- */
+
+#input-area {
+    dock: bottom;
+    height: auto;
+    width: 100%;
+    padding: 0 1 1 1;
+    background: transparent;
+}
+
+#completion-popup {
+    width: 100%;
+    height: auto;
+    max-height: 10;
+    background: $background;
+    border: solid ansi_bright_black;
+    padding: 0 1;
+    color: ansi_default;
+    margin: 0 0 1 0;
+}
+
+.completion-popup {
+    width: 100%;
+}
+
+#input-box {
+    height: auto;
+    width: 100%;
+    background: transparent;
+    border: solid ansi_bright_black;
+    border-title-align: right;
+    border-title-color: ansi_bright_black;
+    padding: 0 1;
+}
+
+#input-box:focus-within {
+    border: solid $brand_blue;
+    border-title-color: $brand_blue;
+}
+
+#input {
+    width: 1fr;
+    height: auto;
+    min-height: 1;
+    max-height: 12;
+    background: transparent;
+    color: ansi_default;
+    border: none;
+    padding: 0;
+}
+
+#question-panel {
+    width: 100%;
+    height: auto;
+    background: transparent;
+}
+
+#question-tabs {
+    width: 100%;
+    height: auto;
+    color: ansi_bright_black;
+    margin: 0 0 1 0;
+}
+
+#question-text {
+    width: 100%;
+    height: auto;
+    margin: 0 0 1 0;
+}
+
+#question-options {
+    width: 100%;
+    height: auto;
+    max-height: 10;
+}
+
+#question-other {
+    width: 100%;
+    height: 3;
+    margin: 1 0 0 0;
+    padding: 0 1;
+    border: solid ansi_bright_black;
+    background: $background;
+    color: ansi_default;
+}
+
+#question-hint {
+    width: 100%;
+    height: auto;
+    color: ansi_bright_black;
+    margin: 1 0 0 0;
+}
+
+
+/* --- Footer / Hints --- */
+
+#footer-bar {
+    dock: bottom;
+    width: 100%;
+    height: 1;
+    background: transparent;
+    color: ansi_bright_black;
+    content-align: left middle;
+    padding: 0 1;
+}
+
+/* --- Message Widgets --- */
+
+.user-message {
+    width: 100%;
+    height: auto;
+    margin: 1 0 0 0;
+}
+
+.user-message-content {
+    width: 1fr;
+    height: auto;
+    padding: 0 0 0 1;
+    border-left: thick $brand_blue;
+    color: $brand_blue;
+    text-style: bold;
+}
+
+.assistant-message {
+    width: 100%;
+    height: auto;
+    margin: 1 0 0 0;
+}
+
+.assistant-message Markdown {
+    width: 100%;
+    height: auto;
+    padding: 0;
+    margin: 0;
+}
+
+.assistant-message Markdown MarkdownFence {
+    overflow-x: auto;
+    scrollbar-size-horizontal: 1;
+    max-width: 98%;
+    background: transparent;
+}
+
+.tool-call-msg {
+    width: 100%;
+    height: auto;
+    margin: 0 0 0 0;
+    color: ansi_green;
+}
+
+.tool-result-msg {
+    width: 100%;
+    height: auto;
+    margin: 0 0 0 0;
+    color: ansi_bright_black;
+    padding: 0 0 0 2;
+}
+
+.thinking-msg {
+    width: 100%;
+    height: auto;
+    margin: 1 0 0 0;
+    color: ansi_bright_black;
+    text-style: italic;
+}
+
+.status-msg {
+    width: 100%;
+    height: auto;
+    margin: 0;
+    color: ansi_bright_black;
+}
+
+.status-msg.success {
+    color: ansi_green;
+}
+
+.status-msg.error {
+    color: ansi_red;
+}
+
+.status-msg.warning {
+    color: ansi_yellow;
+}
+
+.stats-msg {
+    width: 100%;
+    height: auto;
+    margin: 0;
+    color: ansi_bright_black;
+    text-align: right;
+}
+
+/* --- Markdown Styling --- */
+
+Markdown {
+    color: ansi_default;
+}
+
+Markdown .code_inline {
+    color: ansi_yellow;
+    background: transparent;
+    text-style: bold;
+}
+
+Markdown MarkdownBlockQuote {
+    background: transparent;
+    border-left: outer ansi_bright_black;
+}
+
+Markdown MarkdownTable {
+    background: transparent;
+}
+
+/* --- Overlay Panels --- */
+
+#overlay {
+    align: center middle;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.6);
+    display: none;
+}
+
+#overlay.visible {
+    display: block;
+}
+
+#picker-panel {
+    width: 70;
+    max-width: 90%;
+    height: auto;
+    max-height: 80%;
+    background: $background;
+    border: solid $brand_blue;
+    padding: 1 2;
+}
+
+#picker-title {
+    width: 100%;
+    height: auto;
+    text-style: bold;
+    color: $brand_blue;
+    margin: 0 0 1 0;
+}
+
+#approval-detail {
+    width: 100%;
+    height: auto;
+    max-height: 50%;
+    overflow-y: auto;
+    margin: 0 0 1 0;
+}
+
+#picker-list {
+    width: 100%;
+    height: auto;
+    max-height: 60vh;
+}
+
+.picker-item {
+    width: 100%;
+    height: auto;
+    padding: 0 1;
+    color: ansi_default;
+}
+
+.picker-item.highlighted {
+    background: $brand_blue;
+    color: #ffffff;
+    text-style: bold;
+}
+
+.picker-item.current {
+    color: ansi_green;
+}
+
+.picker-hint {
+    width: 100%;
+    height: auto;
+    color: ansi_bright_black;
+    margin: 1 0 0 0;
+}
+
+/* --- Loading indicator --- */
+
+.loading-msg {
+    width: 100%;
+    height: auto;
+    color: ansi_bright_black;
+}
+
+/* --- Splash / Banner --- */
+
+.splash-msg {
+    width: 100%;
+    height: auto;
+    content-align: center middle;
+    text-align: center;
+    margin: 1 0;
+}

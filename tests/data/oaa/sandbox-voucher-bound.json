@@ -1,0 +1,47 @@
+{
+  "description": "sbx1 voucher with a sandbox key (cnf) and an image, and sandbox proofs for two attestations: an inference request and a tool call (specs/05 §3). Test-only keys.",
+  "launcher_id": "host-1",
+  "launcher_pubkey": "93a6a4fd066f2a021af0d06b990958925e3b72e5907436e7c90a7a6b0a999d05",
+  "sandbox_seed_TEST_ONLY": "9c7fb482e1200cb1447e4477c8f72a5f652da484514f84203e332ac319f29e1a",
+  "body": {
+    "egress": [
+      "*.pkg.example.org",
+      "api.example.com"
+    ],
+    "ingress": [],
+    "network_mode": "proxy",
+    "profile": "dev-tight",
+    "readonly": true,
+    "agent": "coder",
+    "config_hash": "b7d8b6dafcc0a8cb2e0cefcdae04e5c6507545adeca7c04194b9605fa5290269",
+    "exp": 1767312000,
+    "iat": 1767225600,
+    "launcher": "host-1",
+    "v": 1,
+    "cnf": "137af958b8284d98f7c74aeeeb73f92dc49cd66d382cb99b4cb9c6ef246a67c3",
+    "image": "sha256:282e231e271f29c0a85239450bb481e0f4e2f6ba2a1adef88d6238c227a3ff6a"
+  },
+  "voucher": "sbx1.eyJhZ2VudCI6ImNvZGVyIiwiY25mIjoiMTM3YWY5NThiODI4NGQ5OGY3Yzc0YWVlZWI3M2Y5MmRjNDljZDY2ZDM4MmNiOTliNGNiOWM2ZWYyNDZhNjdjMyIsImNvbmZpZ19oYXNoIjoiYjdkOGI2ZGFmY2MwYThjYjJlMGNlZmNkYWUwNGU1YzY1MDc1NDVhZGVjYTdjMDQxOTRiOTYwNWZhNTI5MDI2OSIsImVncmVzcyI6WyIqLnBrZy5leGFtcGxlLm9yZyIsImFwaS5leGFtcGxlLmNvbSJdLCJleHAiOjE3NjczMTIwMDAsImlhdCI6MTc2NzIyNTYwMCwiaW1hZ2UiOiJzaGEyNTY6MjgyZTIzMWUyNzFmMjljMGE4NTIzOTQ1MGJiNDgxZTBmNGUyZjZiYTJhMWFkZWY4OGQ2MjM4YzIyN2EzZmY2YSIsImluZ3Jlc3MiOltdLCJsYXVuY2hlciI6Imhvc3QtMSIsIm5ldHdvcmtfbW9kZSI6InByb3h5IiwicHJvZmlsZSI6ImRldi10aWdodCIsInJlYWRvbmx5Ijp0cnVlLCJ2IjoxfQ.8edc523afb8f49d1707826930410f8444e75a0c201c73680d51f3ad22c3185f9b347985468feb378c081961ca2b54d562276aa1148d62cafe4bdff7820dbf00c",
+  "verify_at": 1767230000,
+  "proofs": [
+    {
+      "jti": "0123456789abcdef0123456789abcdef",
+      "prompt_sha256": "0ef05bdfa9597ece9b201e1a1d25b14fc8185ddecac30baf6f5ff26d7b36c21f",
+      "mcp": [],
+      "message": "oaa-sandbox-proof-v1\n0123456789abcdef0123456789abcdef\n0ef05bdfa9597ece9b201e1a1d25b14fc8185ddecac30baf6f5ff26d7b36c21f\n4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "proof": "5a63cf189755700579735e7d46966a6dfce6df65f96d25eea16631c1aae82446462b28eec60312d6e84284dd8616e68f70df7a273c4182aff22f3c784d46c304"
+    },
+    {
+      "jti": "fedcba9876543210fedcba9876543210",
+      "prompt_sha256": null,
+      "mcp": [
+        {
+          "args_sha256": "ff55249860875de6cfc68974cf700a7484f04338e42b03db16961f363be0ad34",
+          "tool": "search"
+        }
+      ],
+      "message": "oaa-sandbox-proof-v1\nfedcba9876543210fedcba9876543210\n\n1f344e9d7640d848c67cbdc2c930735bdae488a23f1d7f37cf4911d0dcbde2b2",
+      "proof": "6b75182ed05d7fb0cddb1e0afefa58762ba06c4bd83c7d655390c70ba64589b11f8275d7fa008502890ae703f61dca04594a582697d74405e24648b02d28730d"
+    }
+  ]
+}

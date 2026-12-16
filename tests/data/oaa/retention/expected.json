@@ -1,0 +1,254 @@
+{
+  "description": "Retention (specs/12): a ledger of three tenants over 400 days under a 180-day period, the same ledger after one deletion and after two, tenants' slices of each, a tenant silent across both deletions, forgeries an operator holding the key could write, a key rotation inside the deleted part, ledgers with an older part (§3.1), receipts from before and after the cut, ledgers whose ts or prev_ts was forged (specs/01 §5.1 step 6), and a ledger restored from a backup with receipts from before and after the restore (specs/01 §3.1, §5.4). Test-only keys; never edit these files.",
+  "instance_pubkey": "5c1b9a5b713c6c4529bb83ea0a349f43480372ce7aaea97499568086fba9eebc",
+  "rotated_pubkey": "0fd61b9daf0e047f28117ffc161fa61675f109810a32da8e5f6e1893c5d2aa98",
+  "retention_days": 180,
+  "receipts": [
+    "v1.eyJhZ2VudCI6ImNvZGVyIiwiY29uZmlnX2hhc2giOiI1ZDQxNDAyYWJjNGIyYTc2Yjk3MTlkOTExMDE3YzU5MmFlN2YwYzFlOGQ2YzhlNGYxYjJhM2M0ZDVlNmY3YThiIiwiaW5zdGFuY2UiOiJndy10ZXN0LTEiLCJsZWRnZXJfaGFzaCI6ImM4YjM0ZDM2MjNhMGMwNWQ1OWQ4OGMyYzZjNWI3MjBmNmM4MmM2OWQ0YWFiODcwYTU0ZjI5ZmU3MTA0YjdjZTkiLCJsZWRnZXJfc2VxIjo1LCJwaWkiOiJub25lIiwicG9saWN5IjoiYWxsb3ciLCJwcm9maWxlIjoiZ292ZXJuZWQiLCJyZXEiOiJhMDAwMDAwMDAwMDAwMDIwIiwicm91dGUiOiJmcm9udGllciIsInNhbmRib3giOiJub25lIiwidGVuYW50IjoiQSIsInRlbmFudF9oYXNoIjoiYzhiMzRkMzYyM2EwYzA1ZDU5ZDg4YzJjNmM1YjcyMGY2YzgyYzY5ZDRhYWI4NzBhNTRmMjlmZTcxMDRiN2NlOSIsInRlbmFudF9zZXEiOjIsInRzIjoxNzY4OTUzNjAwLCJ2ZXIiOiIxLjAuMCJ9.ed63b1d68b556e49423ffc96916de29491a284a30653fd5cf65128190f942ff2baa9739f85ed66e37ff3ca54d416956a6b89a4ea826d1f6bc4c9bd69c3648804",
+    "v1.eyJhZ2VudCI6ImNvZGVyIiwiY29uZmlnX2hhc2giOiI1ZDQxNDAyYWJjNGIyYTc2Yjk3MTlkOTExMDE3YzU5MmFlN2YwYzFlOGQ2YzhlNGYxYjJhM2M0ZDVlNmY3YThiIiwiaW5zdGFuY2UiOiJndy10ZXN0LTEiLCJsZWRnZXJfaGFzaCI6ImM3MjlhYTkyNWJmYWYyNjE1ZTViYzc2MTlmNjM0MjZjYjBiMTI2Y2ZlZjgyMGJiZTI2YjhkN2QzYjU3M2RiM2MiLCJsZWRnZXJfc2VxIjo2OSwicGlpIjoibm9uZSIsInBvbGljeSI6ImFsbG93IiwicHJvZmlsZSI6ImdvdmVybmVkIiwicmVxIjoiYTAwMDAwMDAwMDAwMDQwMCIsInJvdXRlIjoiZnJvbnRpZXIiLCJzYW5kYm94Ijoibm9uZSIsInRlbmFudCI6IkEiLCJ0ZW5hbnRfaGFzaCI6ImM3MjlhYTkyNWJmYWYyNjE1ZTViYzc2MTlmNjM0MjZjYjBiMTI2Y2ZlZjgyMGJiZTI2YjhkN2QzYjU3M2RiM2MiLCJ0ZW5hbnRfc2VxIjo0MCwidHMiOjE4MDE3ODU2MDAsInZlciI6IjEuMC4wIn0.a6a3b0184b7deed61d94b40d7232d7d850f97471d7dae0eed99cf525112dad1115398c88ceba52e49cd84e016c9e4aa15df46017c83f608138575eb54b5aa700"
+  ],
+  "ledger_cases": {
+    "ledger.jsonl": {
+      "mode": "full",
+      "ok": true,
+      "entries": 70,
+      "first_seq": 0,
+      "pruned": null
+    },
+    "pruned-once.jsonl": {
+      "mode": "full",
+      "ok": true,
+      "entries": 38,
+      "first_seq": 35,
+      "pruned": [
+        1801785600,
+        180
+      ]
+    },
+    "pruned-once.jsonl (slice mode)": {
+      "mode": "slice",
+      "ok": true,
+      "entries": 38
+    },
+    "pruned-twice.jsonl": {
+      "mode": "full",
+      "ok": true,
+      "entries": 43,
+      "first_seq": 39,
+      "pruned": [
+        1804377600,
+        180
+      ]
+    },
+    "tenant-A-once.jsonl": {
+      "mode": "tenant",
+      "tenant": "A",
+      "ok": true,
+      "tenant_range": [
+        22,
+        41
+      ],
+      "pruned": [
+        1801785600,
+        180
+      ]
+    },
+    "tenant-C-once.jsonl": {
+      "mode": "tenant",
+      "tenant": "C",
+      "ok": true,
+      "tenant_range": [
+        0,
+        9
+      ],
+      "pruned": null
+    },
+    "tenant-A-twice.jsonl": {
+      "mode": "tenant",
+      "tenant": "A",
+      "ok": true,
+      "pruned": [
+        1804377600,
+        180
+      ]
+    },
+    "tenant-B-twice.jsonl": {
+      "mode": "tenant",
+      "tenant": "B",
+      "ok": true,
+      "entries": 1,
+      "pruned": [
+        1801785600,
+        180
+      ]
+    },
+    "cut-too-far.jsonl": {
+      "mode": "full",
+      "ok": false,
+      "error": "more was removed than was recorded"
+    },
+    "pending.jsonl": {
+      "mode": "full",
+      "ok": true,
+      "first_seq": 0,
+      "pruned": null,
+      "note": "not yet carried out"
+    },
+    "tenant-A-hides-young.jsonl": {
+      "mode": "tenant",
+      "tenant": "A",
+      "ok": false,
+      "error": "younger than the period"
+    },
+    "tenant-A-hides-young.jsonl (slice mode)": {
+      "mode": "slice",
+      "ok": true
+    },
+    "no-tprev.jsonl": {
+      "mode": "full",
+      "ok": false,
+      "error": "lacks tprev_seq/tprev_ts"
+    },
+    "rotated-pruned.jsonl": {
+      "mode": "full",
+      "ok": true,
+      "pinned": "instance",
+      "rotations": true,
+      "pruned": [
+        1801785600,
+        180
+      ]
+    },
+    "rotated-pruned.jsonl (no rotations)": {
+      "mode": "full",
+      "ok": false,
+      "pinned": "instance",
+      "error": "signature invalid"
+    },
+    "older-part.jsonl": {
+      "mode": "full",
+      "ok": true,
+      "first_seq": 0,
+      "pruned": null
+    },
+    "older-part-inside.jsonl": {
+      "mode": "full",
+      "ok": true,
+      "pruned": [
+        1788825600,
+        180
+      ],
+      "note": "rests on the gateway's check"
+    },
+    "older-part-inside-tenant-B.jsonl": {
+      "mode": "tenant",
+      "tenant": "B",
+      "ok": true,
+      "pruned": [
+        1788825600,
+        180
+      ],
+      "note": "rests on the gateway's check"
+    },
+    "older-part-past.jsonl": {
+      "mode": "full",
+      "ok": true,
+      "pruned": [
+        1804377600,
+        180
+      ],
+      "notes": 0
+    },
+    "older-part-clock-ahead.jsonl": {
+      "mode": "full",
+      "ok": true,
+      "pruned": [
+        1785801600,
+        180
+      ]
+    },
+    "older-part-end-late.jsonl": {
+      "mode": "full",
+      "ok": false,
+      "error": "ends after the record itself"
+    },
+    "older-part-unnamed.jsonl": {
+      "mode": "full",
+      "ok": false,
+      "error": "does not say so"
+    },
+    "ts-backdated.jsonl": {
+      "mode": "full",
+      "ok": false,
+      "error": "ts steps back"
+    },
+    "ts-backdated-cut.jsonl": {
+      "mode": "full",
+      "ok": false,
+      "error": "ts steps back"
+    },
+    "ts-backdated-cut.jsonl (slice mode)": {
+      "mode": "slice",
+      "ok": false,
+      "error": "ts steps back"
+    },
+    "prev-ts-false.jsonl": {
+      "mode": "full",
+      "ok": false,
+      "error": "prev_ts does not name"
+    },
+    "prev-ts-dropped.jsonl": {
+      "mode": "full",
+      "ok": false,
+      "error": "lacks prev_ts"
+    },
+    "restored.jsonl": {
+      "mode": "full",
+      "ok": true,
+      "first_seq": 0,
+      "pruned": null,
+      "note": "restored from a backup"
+    }
+  },
+  "restored_receipts": [
+    "v1.eyJhZ2VudCI6ImNvZGVyIiwiY29uZmlnX2hhc2giOiI1ZDQxNDAyYWJjNGIyYTc2Yjk3MTlkOTExMDE3YzU5MmFlN2YwYzFlOGQ2YzhlNGYxYjJhM2M0ZDVlNmY3YThiIiwiaW5zdGFuY2UiOiJndy10ZXN0LTEiLCJsZWRnZXJfaGFzaCI6ImFlNzZjMjBmNDMyODMzZDZmODM1NTI3MjFmN2QxNWVjNzVmOGU3ZmUwNjEyNDc3ZGZmMGYwMmVkNmU1MThmZDYiLCJsZWRnZXJfc2VxIjoxNiwicGlpIjoibm9uZSIsInBvbGljeSI6ImFsbG93IiwicHJvZmlsZSI6ImdvdmVybmVkIiwicmVxIjoiYTAwMDAwMDAwMDAwMDA4MCIsInJvdXRlIjoiZnJvbnRpZXIiLCJzYW5kYm94Ijoibm9uZSIsInRlbmFudCI6IkEiLCJ0ZW5hbnRfaGFzaCI6ImFlNzZjMjBmNDMyODMzZDZmODM1NTI3MjFmN2QxNWVjNzVmOGU3ZmUwNjEyNDc3ZGZmMGYwMmVkNmU1MThmZDYiLCJ0ZW5hbnRfc2VxIjo4LCJ0cyI6MTc3NDEzNzYwMCwidmVyIjoiMS4wLjAifQ.26a80b3058e9fcc76f74532a044b43521cbac2de2eed81e3f41a0c871e2ebcc05c081f1a824f6d2c5061312f125952625a1c4b9f69b5b3711b171a751bbc3506",
+    "v1.eyJhZ2VudCI6ImNvZGVyIiwiY29uZmlnX2hhc2giOiI1ZDQxNDAyYWJjNGIyYTc2Yjk3MTlkOTExMDE3YzU5MmFlN2YwYzFlOGQ2YzhlNGYxYjJhM2M0ZDVlNmY3YThiIiwiaW5zdGFuY2UiOiJndy10ZXN0LTEiLCJsZWRnZXJfaGFzaCI6IjYzZjQzNjE3MmQwNWM2MzM5MWIzNjI0YzYxM2YwZDkxMTE2NzY5ZWQ3NTFjNmE0NjhlMjYxZTgxZTdjYTEzOTAiLCJsZWRnZXJfc2VxIjoxNiwicGlpIjoibm9uZSIsInBvbGljeSI6ImFsbG93IiwicHJvZmlsZSI6ImdvdmVybmVkIiwicmVxIjoiYTAwMDAwMDAwMDAwMDExMCIsInJvdXRlIjoiZnJvbnRpZXIiLCJzYW5kYm94Ijoibm9uZSIsInRlbmFudCI6IkEiLCJ0ZW5hbnRfaGFzaCI6IjYzZjQzNjE3MmQwNWM2MzM5MWIzNjI0YzYxM2YwZDkxMTE2NzY5ZWQ3NTFjNmE0NjhlMjYxZTgxZTdjYTEzOTAiLCJ0ZW5hbnRfc2VxIjo3LCJ0cyI6MTc3NjcyOTYwMCwidmVyIjoiMS4wLjAifQ.c516bb70543476dc791bae72a3459a1af18ac2d0a1537838bd1803c61235f72423c3282d9d74ca59ba06adbf64fe25ea004eb0844c3c2176274641e9562e0c09",
+    "v1.eyJhZ2VudCI6ImNvZGVyIiwiY29uZmlnX2hhc2giOiI1ZDQxNDAyYWJjNGIyYTc2Yjk3MTlkOTExMDE3YzU5MmFlN2YwYzFlOGQ2YzhlNGYxYjJhM2M0ZDVlNmY3YThiIiwiaW5zdGFuY2UiOiJndy10ZXN0LTEiLCJsZWRnZXJfaGFzaCI6ImFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWIiLCJsZWRnZXJfc2VxIjoyMiwicGlpIjoibm9uZSIsInBvbGljeSI6ImFsbG93IiwicHJvZmlsZSI6ImdvdmVybmVkIiwicmVxIjoiYTAwMDAwMDAwMDAwMDA4MCIsInJvdXRlIjoiZnJvbnRpZXIiLCJzYW5kYm94Ijoibm9uZSIsInRlbmFudCI6IkEiLCJ0ZW5hbnRfaGFzaCI6ImFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWIiLCJ0ZW5hbnRfc2VxIjo0OCwidHMiOjE3NzQxMzc2MDAsInZlciI6IjEuMC4wIn0.a375baae03f8c8b62cea4a6b8ba04cb5828135c97834bbf2efde9614905316f6410b258f28c73e32b7df042d60bc6bab2edb2dd9aa56b9221161731c67101f0a"
+  ],
+  "restored_audit": {
+    "file": "restored.jsonl",
+    "ok": false,
+    "checked": 1,
+    "lost_in_restore": 1,
+    "problems": 2
+  },
+  "audit_cases": {
+    "ledger.jsonl": {
+      "mode": "full",
+      "ok": true,
+      "checked": 2,
+      "tenant_checked": 2,
+      "before_retained": 0
+    },
+    "pruned-once.jsonl": {
+      "mode": "full",
+      "ok": true,
+      "checked": 1,
+      "tenant_checked": 1,
+      "before_retained": 1
+    },
+    "tenant-A-once.jsonl": {
+      "mode": "tenant",
+      "tenant": "A",
+      "ok": true,
+      "checked": 1,
+      "tenant_checked": 1,
+      "before_retained": 1
+    },
+    "cut-too-far.jsonl": {
+      "mode": "full",
+      "ok": false,
+      "ledger_fails": true
+    }
+  }
+}

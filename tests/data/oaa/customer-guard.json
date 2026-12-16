@@ -1,0 +1,76 @@
+{
+  "description": "A customer guard exchange (specs/11): the gateway's signed request (§7) and the guard's signed verdict (§2), with answers a gateway must refuse. Test-only keys.",
+  "gateway_pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160",
+  "guard_id": "acme-guard",
+  "audience": [
+    "gateway.example.com"
+  ],
+  "guard_public_key_pem": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAiXUXwVuHs/DNsB/gCspQ\n7lFXKkRUkUTJdJJuIdny1ouXNjb5qEL8awN/SRxkmSm3+qouWzuowMEjrMVCtVGZ\nwS7f+sBFsofyTtspMahba1GS4UBFJo1PclLko3wewlqf/d3tnU9TWk01rhz+UPGh\nuwLnqLrcKawIpmNXjswXmpAjMLVcrUHu7bT4ggP0jLUQgmfANobCCuQgIjC4bGz/\nv2ruZTfAq4KGtHnb43IJrUdXFdcEg2LqeuPg09mqwCsP8KjZ/f/7XxFPA4a26tW8\nnT/MxBaFkprWqmTNGJ7CexjfmpA2SeUzPoGdhWDoa9ye1YAKGv2Bkc6KzXhRQb47\nbwIDAQAB\n-----END PUBLIC KEY-----\n",
+  "verify_at": 1767225630,
+  "request": {
+    "path": "/v1/guard/evaluate",
+    "body": "{\"request\":{\"messages\":[{\"content\":\"Jan de Vries asks: what happens if the client pays late?\",\"role\":\"user\"}],\"model\":\"m\"}}",
+    "signed_message": "oaa-guard-request-v1\n/v1/guard/evaluate\n42\n1767225600\n8f3c2a9e5b1d4c6f8a0b2c4d6e8f0a1b\n6276df1a1eb25f1140ee9c41a814f88b08c6e3b6aa288e9598183c4243ca22eb",
+    "headers": {
+      "x-malgra-tenant": "42",
+      "x-malgra-request-ts": "1767225600",
+      "x-malgra-request-nonce": "8f3c2a9e5b1d4c6f8a0b2c4d6e8f0a1b",
+      "x-malgra-request-key": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160",
+      "x-malgra-request-sig": "4d45aa70b164dd6650dd3add722f867677f427c74af4805acd7e5479f4ed9d64463902961458d88fd889905fc0f52e41de2aeb00f9589730a282aafd04724f0d"
+    }
+  },
+  "verdict": {
+    "attestation": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhY21lLWd1YXJkIiwiYXVkIjoiZ2F0ZXdheS5leGFtcGxlLmNvbSIsImlhdCI6MTc2NzIyNTYwMCwiZXhwIjoxNzY3MjI1NjYwLCJqdGkiOiI2YjFmMGUyZDNjNGE1OTY4N2Y4ZTlkMGMxYjJhMzk0OCIsInByb21wdF9zaGEyNTYiOiIzMDdmOThjODYxZWNkOTlmM2Q4OGZmNjlkZjg1ZDA0ZDkxODZhMDlkMmRhMmNkZTNhMzNhNWI4ZDZhZGFlOTM2IiwibW9kZWwiOiJjdXN0b21lci1tb2RlbCIsImNoZWNrcyI6W3sibmFtZSI6ImN1c3RvbWVyLmd1YXJkIiwidmVyc2lvbiI6Imd1YXJkLTEiLCJ2ZXJkaWN0IjoiYWxsb3ciLCJzY29yZSI6MC4wLCJsYWJlbHMiOnsicHJpdmFjeSI6ImNvbmZpZGVudGlhbCIsInNlY3VyaXR5Ijoibm9uZSIsInByaXZhdGUiOnRydWUsImluamVjdGlvbiI6ZmFsc2UsInBpaV9raW5kcyI6WyJOQU1FIl0sInBpaV9jb3VudCI6MX19XX0.NS-_l39Yv8A9UnuwFSTG7qwvqDJwcFbc-5Ym6UFfyfevELU54Ycwi2ER03dQ756cw6rPMSZ1VvUocMrDBhHb4OZCR9YLf9GgHrcObXtVWRvm0XHA_1N1Ev9iQy8510zIgfDNF-1DdU1Rc8AHtSVtnv0peva3shD0O8trOl3jFbR4bMFn91ikRgsLtAvq2u8b4yB1EMNK6wnEHmbt1h4XZVdYFzodk5TWmaGloeR5RZUbSnFy_p_JphbWONtJGJUIBBWevzEX3zvSZ3FoaQ9ZBHGTPu5dzxw2VWCM1XxrlQZXVMiIxpnw8Q86Cc2kvrEHswmVBJAHF0xpHJS1CQwb1g",
+    "pii": [
+      {
+        "kind": "NAME",
+        "value": "Jan de Vries"
+      }
+    ]
+  },
+  "refused_verdicts": {
+    "a PII kind the labels do not name": {
+      "error": "PII kind",
+      "envelope": {
+        "attestation": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhY21lLWd1YXJkIiwiYXVkIjoiZ2F0ZXdheS5leGFtcGxlLmNvbSIsImlhdCI6MTc2NzIyNTYwMCwiZXhwIjoxNzY3MjI1NjYwLCJqdGkiOiI2YjFmMGUyZDNjNGE1OTY4N2Y4ZTlkMGMxYjJhMzk0OCIsInByb21wdF9zaGEyNTYiOiIzMDdmOThjODYxZWNkOTlmM2Q4OGZmNjlkZjg1ZDA0ZDkxODZhMDlkMmRhMmNkZTNhMzNhNWI4ZDZhZGFlOTM2IiwibW9kZWwiOiJjdXN0b21lci1tb2RlbCIsImNoZWNrcyI6W3sibmFtZSI6ImN1c3RvbWVyLmd1YXJkIiwidmVyc2lvbiI6Imd1YXJkLTEiLCJ2ZXJkaWN0IjoiYWxsb3ciLCJzY29yZSI6MC4wLCJsYWJlbHMiOnsicHJpdmFjeSI6ImNvbmZpZGVudGlhbCIsInNlY3VyaXR5Ijoibm9uZSIsInByaXZhdGUiOnRydWUsImluamVjdGlvbiI6ZmFsc2UsInBpaV9raW5kcyI6WyJOQU1FIl0sInBpaV9jb3VudCI6MX19XX0.NS-_l39Yv8A9UnuwFSTG7qwvqDJwcFbc-5Ym6UFfyfevELU54Ycwi2ER03dQ756cw6rPMSZ1VvUocMrDBhHb4OZCR9YLf9GgHrcObXtVWRvm0XHA_1N1Ev9iQy8510zIgfDNF-1DdU1Rc8AHtSVtnv0peva3shD0O8trOl3jFbR4bMFn91ikRgsLtAvq2u8b4yB1EMNK6wnEHmbt1h4XZVdYFzodk5TWmaGloeR5RZUbSnFy_p_JphbWONtJGJUIBBWevzEX3zvSZ3FoaQ9ZBHGTPu5dzxw2VWCM1XxrlQZXVMiIxpnw8Q86Cc2kvrEHswmVBJAHF0xpHJS1CQwb1g",
+        "pii": [
+          {
+            "kind": "EMAIL",
+            "value": "x@example.com"
+          }
+        ]
+      }
+    },
+    "a count the labels do not state": {
+      "error": "pii_count",
+      "envelope": {
+        "attestation": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhY21lLWd1YXJkIiwiYXVkIjoiZ2F0ZXdheS5leGFtcGxlLmNvbSIsImlhdCI6MTc2NzIyNTYwMCwiZXhwIjoxNzY3MjI1NjYwLCJqdGkiOiI2YjFmMGUyZDNjNGE1OTY4N2Y4ZTlkMGMxYjJhMzk0OCIsInByb21wdF9zaGEyNTYiOiIzMDdmOThjODYxZWNkOTlmM2Q4OGZmNjlkZjg1ZDA0ZDkxODZhMDlkMmRhMmNkZTNhMzNhNWI4ZDZhZGFlOTM2IiwibW9kZWwiOiJjdXN0b21lci1tb2RlbCIsImNoZWNrcyI6W3sibmFtZSI6ImN1c3RvbWVyLmd1YXJkIiwidmVyc2lvbiI6Imd1YXJkLTEiLCJ2ZXJkaWN0IjoiYWxsb3ciLCJzY29yZSI6MC4wLCJsYWJlbHMiOnsicHJpdmFjeSI6ImNvbmZpZGVudGlhbCIsInNlY3VyaXR5Ijoibm9uZSIsInByaXZhdGUiOnRydWUsImluamVjdGlvbiI6ZmFsc2UsInBpaV9raW5kcyI6WyJOQU1FIl0sInBpaV9jb3VudCI6MX19XX0.NS-_l39Yv8A9UnuwFSTG7qwvqDJwcFbc-5Ym6UFfyfevELU54Ycwi2ER03dQ756cw6rPMSZ1VvUocMrDBhHb4OZCR9YLf9GgHrcObXtVWRvm0XHA_1N1Ev9iQy8510zIgfDNF-1DdU1Rc8AHtSVtnv0peva3shD0O8trOl3jFbR4bMFn91ikRgsLtAvq2u8b4yB1EMNK6wnEHmbt1h4XZVdYFzodk5TWmaGloeR5RZUbSnFy_p_JphbWONtJGJUIBBWevzEX3zvSZ3FoaQ9ZBHGTPu5dzxw2VWCM1XxrlQZXVMiIxpnw8Q86Cc2kvrEHswmVBJAHF0xpHJS1CQwb1g",
+        "pii": []
+      }
+    },
+    "values without a signed count": {
+      "error": "no signed pii_count",
+      "envelope": {
+        "attestation": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhY21lLWd1YXJkIiwiYXVkIjoiZ2F0ZXdheS5leGFtcGxlLmNvbSIsImlhdCI6MTc2NzIyNTYwMCwiZXhwIjoxNzY3MjI1NjYwLCJqdGkiOiI2YjFmMGUyZDNjNGE1OTY4N2Y4ZTlkMGMxYjJhMzk0OCIsInByb21wdF9zaGEyNTYiOiIzMDdmOThjODYxZWNkOTlmM2Q4OGZmNjlkZjg1ZDA0ZDkxODZhMDlkMmRhMmNkZTNhMzNhNWI4ZDZhZGFlOTM2IiwibW9kZWwiOiJjdXN0b21lci1tb2RlbCIsImNoZWNrcyI6W3sibmFtZSI6ImN1c3RvbWVyLmd1YXJkIiwidmVyc2lvbiI6Imd1YXJkLTEiLCJ2ZXJkaWN0IjoiYWxsb3ciLCJzY29yZSI6MC4wLCJsYWJlbHMiOnsicHJpdmFjeSI6ImNvbmZpZGVudGlhbCIsInNlY3VyaXR5Ijoibm9uZSIsInByaXZhdGUiOnRydWUsImluamVjdGlvbiI6ZmFsc2UsInBpaV9raW5kcyI6WyJOQU1FIl19fV19.Mo4uQyI3xeL-jk_6wv7q229Alq9DShrwPrH7t8WKgyV912VAPenK1ufH5FlRDQ767faoIQvJ5rDEbSgclnoVaxjih1t0vUMOGRdYJtDjkDkVtQ_34UPUy-HZJWcnLgr--TDLI2d4M2Aw4FPz8GK7yXpYFXD08sPkinuaptTltb42vhBqX4viyMhRvIhxEuhPGnVYoEbrkGlT5G1pT_uCUI8gIsVMRORjMRzUlnKSlwukUF6C19nxmlO9kiV-u1R_k9KNKAF8Vgzl17P2Vs8LCFPNxg4K1iDl2EzsnFnVnqSWbgoKzHunYpiJnFHjIHztsRmTu0jPbOdFobhzkZpnEg",
+        "pii": [
+          {
+            "kind": "NAME",
+            "value": "Jan de Vries"
+          }
+        ]
+      }
+    },
+    "bound to another request": {
+      "error": "does not match",
+      "envelope": {
+        "attestation": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhY21lLWd1YXJkIiwiYXVkIjoiZ2F0ZXdheS5leGFtcGxlLmNvbSIsImlhdCI6MTc2NzIyNTYwMCwiZXhwIjoxNzY3MjI1NjYwLCJqdGkiOiI2YjFmMGUyZDNjNGE1OTY4N2Y4ZTlkMGMxYjJhMzk0OCIsInByb21wdF9zaGEyNTYiOiJkYmNiYjA1MjA4YmJiNmNjMTE4MTg2N2MxNDk4ZTBlNjBkY2JlNmU0MDk3YmJhZGE2NGZlMTQwODExNGZhODFiIiwibW9kZWwiOiJjdXN0b21lci1tb2RlbCIsImNoZWNrcyI6W3sibmFtZSI6ImN1c3RvbWVyLmd1YXJkIiwidmVyc2lvbiI6Imd1YXJkLTEiLCJ2ZXJkaWN0IjoiYWxsb3ciLCJzY29yZSI6MC4wLCJsYWJlbHMiOnsicHJpdmFjeSI6ImNvbmZpZGVudGlhbCIsInNlY3VyaXR5Ijoibm9uZSIsInByaXZhdGUiOnRydWUsImluamVjdGlvbiI6ZmFsc2UsInBpaV9raW5kcyI6WyJOQU1FIl0sInBpaV9jb3VudCI6MX19XX0.N7y4dVJ4fiiNYYerlupNiOT6h7SobWCrsI0J4iRwFnk--a1kzscdqxpYMdJGEJeCba9izLqfjA2WccOsckbEJjTQ-OQHPp8Cjzm8sxHAyk6RnKmVNL0rFKLZi9s7b9zQ3GmvHE1OgQIbpa1wLofzbD9pBrc6wjNA2muwKsJ0e0Leb2FS92kVAu3PH0TWzQa61FLkFisCaRYJ5fbAgD2sYt3THmQs9G8TefoPN3ZzAf1CR-fzTBn3NexYjZPz6sfQbIhtZCmb5AqrkpXZaKpqzKzhcS-2FwJJqH6RpEHwZlYinrr4IivgXV8UXUXUup4DQ_8kOX0chuF7OLtzMUgWyA",
+        "pii": [
+          {
+            "kind": "NAME",
+            "value": "Jan de Vries"
+          }
+        ]
+      }
+    }
+  }
+}

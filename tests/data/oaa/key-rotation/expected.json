@@ -1,0 +1,128 @@
+{
+  "description": "Key rotation (specs/01 §8): one ledger under three successive instance keys, a tenant's slice of it, the document a gateway serves at /v1/instance-keys, a rotation the old key did not sign, and receipts issued under each key. Test-only keys; never edit these files.",
+  "keys": {
+    "first": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160",
+    "second": "d950e18cfeb3f7177a34e70b1d929d55455e5cfb8de894cd2d32995138d99763",
+    "third": "d1accfc18d5281174ec427935a17fa3b7c1fff226bb9fd9430dcfb0ca3eb6440",
+    "stranger": "daa96763fc863f701c30ff94e760d4bf8935549f08e7523b604773ae51d144a9"
+  },
+  "tenant": "42",
+  "receipts": [
+    "v1.eyJhZ2VudCI6ImNvZGVyIiwiY29uZmlnX2hhc2giOiI1ZDQxNDAyYWJjNGIyYTc2Yjk3MTlkOTExMDE3YzU5MmFlN2YwYzFlOGQ2YzhlNGYxYjJhM2M0ZDVlNmY3YThiIiwiaW5zdGFuY2UiOiJndy10ZXN0LTEiLCJsZWRnZXJfaGFzaCI6ImI0OGMwMWIwNDFjY2YwOWY5MWE5NTUyMzUxN2RlMWEwYzAwNGE2MTBiNTg1YmY5MjAwNWQ5ZjgwMTExZjlmMDMiLCJsZWRnZXJfc2VxIjoyLCJwaWkiOiJub25lIiwicG9saWN5IjoiYWxsb3ciLCJwcm9maWxlIjoiZ292ZXJuZWQiLCJyZXEiOiIxMWFhMjJiYjMzY2M0NGRkIiwicm91dGUiOiJmcm9udGllciIsInNhbmRib3giOiJub25lIiwidGVuYW50IjoiNDIiLCJ0ZW5hbnRfaGFzaCI6ImI0OGMwMWIwNDFjY2YwOWY5MWE5NTUyMzUxN2RlMWEwYzAwNGE2MTBiNTg1YmY5MjAwNWQ5ZjgwMTExZjlmMDMiLCJ0ZW5hbnRfc2VxIjoxLCJ0cyI6MTc2NzIyOTIwMSwidmVyIjoiMS4yOC4wIn0.7734845a5b3914b7b649edecd1d162985b645caf048ac6c8f810bf16edfe52bae4613bdc50f41ef1acc61a0967f735e8d4c4a4d92b90ffd1c3004f9d7386f90a",
+    "v1.eyJhZ2VudCI6ImNvZGVyIiwiY29uZmlnX2hhc2giOiI1ZDQxNDAyYWJjNGIyYTc2Yjk3MTlkOTExMDE3YzU5MmFlN2YwYzFlOGQ2YzhlNGYxYjJhM2M0ZDVlNmY3YThiIiwiaW5zdGFuY2UiOiJndy10ZXN0LTEiLCJsZWRnZXJfaGFzaCI6ImQ5ZTFhMmU4YjM5NzQ3NWM1ZjdmMThiOTg3MDFkODdlZmQ0MzIzZjFmNzllMjQyMmE3ZmRhYzYxZDYzYmFhNzciLCJsZWRnZXJfc2VxIjo1LCJwaWkiOiJub25lIiwicG9saWN5IjoiYWxsb3ciLCJwcm9maWxlIjoiZ292ZXJuZWQiLCJyZXEiOiIyMmJiMzNjYzQ0ZGQ1NWVlIiwicm91dGUiOiJmcm9udGllciIsInNhbmRib3giOiJub25lIiwidGVuYW50IjoiNDIiLCJ0ZW5hbnRfaGFzaCI6ImQ5ZTFhMmU4YjM5NzQ3NWM1ZjdmMThiOTg3MDFkODdlZmQ0MzIzZjFmNzllMjQyMmE3ZmRhYzYxZDYzYmFhNzciLCJ0ZW5hbnRfc2VxIjoyLCJ0cyI6MTc2NzIyOTIxMCwidmVyIjoiMS4yOC4wIn0.d828efe9e9a1fcff9af0d9e6b361b186a73732d365772012cc912159a342eaccf111a4892ef89f5d6b38ab46f4a8643804fe481b3f4a869cd100c0f9bf55cc01",
+    "v1.eyJhZ2VudCI6ImNvZGVyIiwiY29uZmlnX2hhc2giOiI1ZDQxNDAyYWJjNGIyYTc2Yjk3MTlkOTExMDE3YzU5MmFlN2YwYzFlOGQ2YzhlNGYxYjJhM2M0ZDVlNmY3YThiIiwiaW5zdGFuY2UiOiJndy10ZXN0LTEiLCJsZWRnZXJfaGFzaCI6IjU2NGFlMzdhZDk3MmQ2NzMxMTFkNGI3YTU2NjFiNDUwYjQyYWJhNmViOThmNjQyYzdiODVlZTM4ZDE3ZTcyY2MiLCJsZWRnZXJfc2VxIjo5LCJwaWkiOiJub25lIiwicG9saWN5IjoiYWxsb3ciLCJwcm9maWxlIjoiZ292ZXJuZWQiLCJyZXEiOiIzM2NjNDRkZDU1ZWU2NmZmIiwicm91dGUiOiJmcm9udGllciIsInNhbmRib3giOiJub25lIiwidGVuYW50IjoiNDIiLCJ0ZW5hbnRfaGFzaCI6IjU2NGFlMzdhZDk3MmQ2NzMxMTFkNGI3YTU2NjFiNDUwYjQyYWJhNmViOThmNjQyYzdiODVlZTM4ZDE3ZTcyY2MiLCJ0ZW5hbnRfc2VxIjozLCJ0cyI6MTc2NzIyOTIzMCwidmVyIjoiMS4yOC4wIn0.320d90786b8f06dc037849eae40d2f8ebaad0ee7e08222f68c85029135dd315a369327710c95799f30fb0354f61fb6aae69ac5e0e36de65ad9ace05f2ebc990c"
+  ],
+  "ledger_cases": {
+    "ledger.jsonl pinned first": {
+      "mode": "full",
+      "pin": "first",
+      "ok": true,
+      "entries": 10,
+      "keys": 3
+    },
+    "ledger.jsonl pinned second": {
+      "mode": "full",
+      "pin": "second",
+      "ok": true,
+      "entries": 10,
+      "keys": 3
+    },
+    "ledger.jsonl pinned third": {
+      "mode": "full",
+      "pin": "third",
+      "ok": true,
+      "entries": 10,
+      "keys": 3
+    },
+    "ledger.jsonl pinned stranger": {
+      "mode": "full",
+      "pin": "stranger",
+      "ok": false,
+      "error": "key history"
+    },
+    "forged-rotation.jsonl pinned first": {
+      "mode": "full",
+      "pin": "first",
+      "ok": false,
+      "error": "not signed with the old key"
+    },
+    "ends-with-rotation.jsonl pinned first": {
+      "mode": "full",
+      "pin": "first",
+      "ok": true,
+      "entries": 4,
+      "keys": 2
+    },
+    "ends-with-rotation.jsonl pinned second": {
+      "mode": "full",
+      "pin": "second",
+      "ok": false,
+      "error": "nothing ties the earlier records"
+    },
+    "tenant-42.jsonl pinned first, no rotation records": {
+      "mode": "tenant",
+      "pin": "first",
+      "ok": false,
+      "error": "rotation records"
+    },
+    "tenant-42.jsonl pinned first": {
+      "mode": "tenant",
+      "pin": "first",
+      "rotations": true,
+      "ok": true,
+      "entries": 4,
+      "tenant_range": [
+        0,
+        3
+      ]
+    },
+    "tenant-42.jsonl pinned third": {
+      "mode": "tenant",
+      "pin": "third",
+      "rotations": true,
+      "ok": true,
+      "entries": 4,
+      "tenant_range": [
+        0,
+        3
+      ]
+    },
+    "tenant-42.jsonl as a plain slice pinned third": {
+      "mode": "slice",
+      "pin": "third",
+      "rotations": true,
+      "ok": false,
+      "error": "before the pinned key"
+    },
+    "tenant-42.jsonl as a plain slice pinned first": {
+      "mode": "slice",
+      "pin": "first",
+      "rotations": true,
+      "ok": true,
+      "entries": 4
+    }
+  },
+  "audit_cases": {
+    "ledger.jsonl pinned first": {
+      "mode": "full",
+      "pin": "first",
+      "ok": true,
+      "checked": 3,
+      "tenant_checked": 3
+    },
+    "ledger.jsonl pinned third": {
+      "mode": "full",
+      "pin": "third",
+      "ok": true,
+      "checked": 3,
+      "tenant_checked": 3
+    },
+    "tenant-42.jsonl pinned second": {
+      "mode": "tenant",
+      "pin": "second",
+      "rotations": true,
+      "ok": true,
+      "tenant_checked": 3
+    }
+  }
+}

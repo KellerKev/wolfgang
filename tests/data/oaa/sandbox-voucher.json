@@ -1,0 +1,24 @@
+{
+  "description": "sbx1 sandbox voucher vector (specs/05). Test-only key.",
+  "launcher_id": "host-1",
+  "launcher_pubkey": "93a6a4fd066f2a021af0d06b990958925e3b72e5907436e7c90a7a6b0a999d05",
+  "launcher_seed_TEST_ONLY": "63e065a187019f50d0480f9035d702bd4971e7743b49c84ea86d0bf43a1f4d8e",
+  "body": {
+    "egress": [
+      "*.pkg.example.org",
+      "api.example.com"
+    ],
+    "ingress": [],
+    "network_mode": "proxy",
+    "profile": "dev-tight",
+    "readonly": true,
+    "agent": "coder",
+    "config_hash": "b7d8b6dafcc0a8cb2e0cefcdae04e5c6507545adeca7c04194b9605fa5290269",
+    "exp": 1767312000,
+    "iat": 1767225600,
+    "launcher": "host-1",
+    "v": 1
+  },
+  "voucher": "sbx1.eyJhZ2VudCI6ImNvZGVyIiwiY29uZmlnX2hhc2giOiJiN2Q4YjZkYWZjYzBhOGNiMmUwY2VmY2RhZTA0ZTVjNjUwNzU0NWFkZWNhN2MwNDE5NGI5NjA1ZmE1MjkwMjY5IiwiZWdyZXNzIjpbIioucGtnLmV4YW1wbGUub3JnIiwiYXBpLmV4YW1wbGUuY29tIl0sImV4cCI6MTc2NzMxMjAwMCwiaWF0IjoxNzY3MjI1NjAwLCJpbmdyZXNzIjpbXSwibGF1bmNoZXIiOiJob3N0LTEiLCJuZXR3b3JrX21vZGUiOiJwcm94eSIsInByb2ZpbGUiOiJkZXYtdGlnaHQiLCJyZWFkb25seSI6dHJ1ZSwidiI6MX0.75cd1d57624acd8f348bf430cd871f802e1cf47b85cd2d974ab3f34df0e72966754b0df041c93300d05e91d726daaacdc74200d6b724effc7b8b8a0fba06ce08",
+  "verify_at": 1767230000
+}

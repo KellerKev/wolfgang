@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: CI only needs to read the repository.
+permissions:
+  contents: read
+
+# Cancel superseded runs on the same branch/PR.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up pixi
+        uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.70.1
+          cache: true
+          # Fail if pixi.lock is out of sync with pixi.toml (reproducible,
+          # reviewable dependency changes — supply-chain hygiene).
+          locked: true
+
+      - name: Syntax check
+        run: pixi run python -m compileall -q -x '(\.pixi|tests/data)' .
+
+      - name: Import check
+        run: pixi run python -c "import wolfgang.app, wolfgang.ui.tui, wolfgang.cli"
+
+      - name: Run tests
+        run: pixi run test
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Critical rules only (syntax errors, undefined names, broken comparisons); widen later.
+      - name: Ruff
+        run: pipx run ruff==0.17.4 check --select E9,F63,F7,F82 --exclude .pixi,tests/data .
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up pixi
+        uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.70.1
+          cache: true
+          locked: true
+      # Every locked PyPI package (git dependencies excluded) against the OSV database.
+      - name: Vulnerability scan
+        run: |
+          pixi list --json | python3 -c "import json,sys; print('\n'.join(f\"{p['name']}=={p['version']}\" for p in json.load(sys.stdin) if p.get('kind')=='pypi' and 'git' not in str(p.get('url',''))))" > locked.txt
+          pipx run pip-audit==2.10.1 -r locked.txt --no-deps --disable-pip -s osv --progress-spinner off

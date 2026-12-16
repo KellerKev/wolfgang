@@ -1,0 +1,82 @@
+# Changelog
+
+All notable changes to Wolfgang are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to
+adopt [Semantic Versioning](https://semver.org/) from its first tagged release.
+
+## [0.1.0] — first public release
+
+The first public release of Wolfgang, the reference agent for Open Agent Attestation (OAA). The
+release date is set when the version is tagged.
+
+### Installing and updating
+- **On PyPI as `wolfgang-agent`**, with one command, `wolfgang` (`uv tool install wolfgang-agent`).
+  The code is the `wolfgang` package; guard, sandbox, secrets, provider and update are
+  sub-commands of `wolfgang`.
+- **`wolfgang update`** installs a release only when its SHA-256 matches PyPI and PyPI's signed
+  provenance shows Wolfgang's own publish workflow built it; a daily check shows a notice at the
+  next start (can be switched off); patch releases can install themselves (`[update] auto`).
+- **`wolfgang provider add oaa-gateway <url>`** connects to any OAA gateway in one command:
+  encrypted channel on, instance key pinned and compared with the operator's published copy,
+  and every model the gateway lists in the model picker.
+- **The secret store finds its keyfile** at `~/.config/wolfgang/secrets.key` when no passphrase or
+  `WOLFGANG_SECRETS_KEY_FILE` is set, so a machine set up once needs nothing in the environment.
+
+### Security and privacy
+- **Signed request attestations** (OAA spec 04): every request to an OAA gateway carries the
+  controls applied, bound to the request body, single use and short-lived. Receipts returned by
+  the gateway are verified (spec 03).
+- **Required receipts** (`malgra_require_receipt`): an answer is used only with a verified receipt
+  bound to the request sent. The record count a receipt carries under OAA 1.1 (spec 14)
+  is checked on every receipt and by `/receipts audit`.
+- **Refusals' receipts are checked and kept too**: a 403's receipt is verified, kept for
+  `/receipts audit` and its count checked; a missing or bad one is flagged, the refusal stays.
+- **Prompt guard**: a small local classifier (ONNX on the CPU) scores every user turn for prompt
+  injection before any model sees it. It flags the turn for the gateway, or refuses it locally
+  with a signed, hash-chained refusal log. Three pinned, hash-checked model presets.
+- **Triage and private routing**: each turn is classified for privacy and risk; a private turn
+  reaches only a model the organisation controls, or is refused.
+- **Personal-data masking** with stable placeholders, a deterministic tier and an optional
+  local-model tier.
+- **Read-only mode**: mutating tools are denied; shell commands are judged by their options, and
+  a command with its own rule passes only with options that rule knows.
+- **Content guard** for recalled memory, tool output and tool descriptions, with an open provider
+  interface and a classifier provider.
+- **Sandboxes** (podman, preview) with an egress allowlist and a launcher-signed voucher (OAA spec 05).
+  Each run has its own sandbox key, held only in the agent's memory, and every request carries a
+  proof made with it; the voucher states the image digest.
+- **Approvals** for shell commands, file access by directory, web search, lakehouse queries and
+  external tools. "Always allow" on a command word does not cover programs that run other
+  programs through their arguments (`git`, `find`, `env`, interpreters, build tools); for those it
+  means the exact command line. Credential paths are refused by the file and search tools, and
+  Wolfgang's own control files (grants, hooks, sandbox profiles, pinned keys) cannot be written
+  by the agent. Shell commands run without Wolfgang's own secrets in their environment.
+- **Encrypted secrets store**; configuration refers to secrets by name.
+- **Guard service** (`pixi run guard`): judges requests on the organisation's own model and signs
+  every verdict (OAA spec 11).
+- **Receipts and ledger audit** with OAA's reference verifier, included unchanged
+  (`plugins/malgra/oaa_verify.py`): hash chain, tenant chains, key rotation, restores and
+  retention (OAA specs 01, 03, 12); `/receipts posture` checks a gateway's posture statement
+  (spec 02).
+
+### Tools and agents
+- **SMCP 4.0** tool channel (OAA spec 08 profile version 2): identity keys instead of a shared secret,
+  keys per session, every message bound to its place; Wolfgang pins the server's key and proves its own.
+- **SMCP v3** tool channel: encrypted and signed in both directions, with sender-side federation,
+  signed delegation chains whose permissions only narrow, and signed results returned to the
+  sender (OAA spec 08).
+- **MCP** servers over http, sse and stdio; **skills** with scoped tools and a knowledge base.
+- **Agent harness**: plan mode, self-verification with the project's tests, sub-agents, model
+  roles and an orchestrator mode, user hooks, a todo list, undo.
+- **Memory**: a Zettelkasten graph memory with semantic recall, pruning and consolidation.
+- **Data**: SQL over lakehouses and databases with lakesh. Queries need approval per catalog;
+  a query that reads files or URLs is approved one at a time, and DuckDB's local file access is
+  switched off once the catalog is attached.
+
+### Models
+- Local models (Ollama, LM Studio, llama.cpp, vLLM), any OpenAI-compatible endpoint, provider
+  presets (`/provider add`), auto-discovery of an endpoint's models, and OAA gateways with an
+  encrypted, server-authenticated channel (version 2: one key per direction, every message bound
+  to its request and position, the shared secret proven instead of sent; version 3 adds HPKE key
+  transport and seals the bearer and the attestation inside the request; version 1 only when a
+  model allows it with `malgra_channel_min = 1`).

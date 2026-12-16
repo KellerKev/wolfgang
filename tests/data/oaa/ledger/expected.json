@@ -1,0 +1,47 @@
+{
+  "description": "Decision-record vectors (specs/01). Keys are test-only; never edit these files.",
+  "instance_pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160",
+  "instance_seed_TEST_ONLY": "7f179144003ae29aad43304ea211d00d4377dd4c9c926060a8c829ce28685849",
+  "cases": {
+    "valid.jsonl": {
+      "mode": "full",
+      "ok": true,
+      "entries": 5,
+      "head_seq": 4,
+      "head_hash": "3b0cb13c8dc1ae0ce75df432a5d8d0ff22daaba3272fa9f4dcc6f67cbed808b1"
+    },
+    "tenant-42-slice.jsonl": {
+      "mode": "slice",
+      "ok": true,
+      "entries": 3,
+      "head_seq": 4,
+      "head_hash": "3b0cb13c8dc1ae0ce75df432a5d8d0ff22daaba3272fa9f4dcc6f67cbed808b1"
+    },
+    "tenant-42-slice.jsonl (full mode)": {
+      "mode": "full",
+      "ok": false,
+      "error_at_seq": 1
+    },
+    "tampered.jsonl": {
+      "mode": "full",
+      "ok": false,
+      "error_at_seq": 3,
+      "error": "hash mismatch"
+    },
+    "reordered.jsonl": {
+      "mode": "full",
+      "ok": false,
+      "error_at_seq": 2
+    },
+    "truncated-head.jsonl": {
+      "mode": "full",
+      "ok": false,
+      "error_at_seq": 1
+    },
+    "truncated-head.jsonl (slice mode)": {
+      "mode": "slice",
+      "ok": true,
+      "entries": 4
+    }
+  }
+}

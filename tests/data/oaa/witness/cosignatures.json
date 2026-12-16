@@ -1,0 +1,74 @@
+[
+  {
+    "cosignature": {
+      "kind": "cosignature",
+      "witness": "w1.example",
+      "ts": 1767225606,
+      "checkpoint": {
+        "kind": "checkpoint",
+        "log": "gateway.example/gw-test-1",
+        "seq": 2,
+        "hash": "5dbad4f3cdac4256c6b4c7a1faccac987c3033242860648dd0ec6dc64e9a051d",
+        "ts": 1767225605
+      },
+      "checkpoint_sig": "796572016fb10517b6af2e49dd349fbb95e6cac755f4289ffc4de97a87e60800714077cb932da13e088b79f17db649af36c956e6e55265f0679f4902287af004",
+      "checkpoint_pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160"
+    },
+    "sig": "9858c0bf0a3272f4b0eba7cb8f3d6d9cf7bd3aebe36524a58332173afd6272df7b36777af1fea375ee9bd3a7dca25d38d4394f2131e5e4b92bf76a479a136c00",
+    "pubkey": "1fd8aebcb691826ec0ebba74bc258e0c271cd64c2663f4ee8aa308241ed4211e"
+  },
+  {
+    "cosignature": {
+      "kind": "cosignature",
+      "witness": "w1.example",
+      "ts": 1767225613,
+      "checkpoint": {
+        "kind": "checkpoint",
+        "log": "gateway.example/gw-test-1",
+        "seq": 3,
+        "hash": "0098b5b0c6924844d3722272dcd8e46d791978091ed008263956a0abd078e217",
+        "ts": 1767225612
+      },
+      "checkpoint_sig": "bdb69e9ea09b5db8aa9682856a0bf505640455c680129088f035e6220454a14189cd778e6d9c2dfa313265043dd5cbbc665e7a115c46a685cc61b0e23ec0ee09",
+      "checkpoint_pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160"
+    },
+    "sig": "c20e9aba9802f4af7e41b92fa8d03e65f6788b3e72341e7518e840a997a56e3c8d70f73a4639cce651355f3009a9e728256491a80ac548f6e1a59c20269ff90e",
+    "pubkey": "1fd8aebcb691826ec0ebba74bc258e0c271cd64c2663f4ee8aa308241ed4211e"
+  },
+  {
+    "cosignature": {
+      "kind": "cosignature",
+      "witness": "w1.example",
+      "ts": 1767225626,
+      "checkpoint": {
+        "kind": "checkpoint",
+        "log": "gateway.example/gw-test-1",
+        "seq": 4,
+        "hash": "3b0cb13c8dc1ae0ce75df432a5d8d0ff22daaba3272fa9f4dcc6f67cbed808b1",
+        "ts": 1767225625
+      },
+      "checkpoint_sig": "6bacf019115a7b3d939756846704e0293bc3ef2ce20236c9a22dba3aabbcd2dfcb4e067bfc96fc5eb162416c52c0ca133f2c5a432fdca37626773fe9f28aa30f",
+      "checkpoint_pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160"
+    },
+    "sig": "05a31639f70971fd6ff8c66532a7fe3960673cb00136e27d49ef41bcdc9c7e4b262938afb56500b77f5a7d4313cbf7828a6a64a6afdea6d08593b4a400a8050c",
+    "pubkey": "1fd8aebcb691826ec0ebba74bc258e0c271cd64c2663f4ee8aa308241ed4211e"
+  },
+  {
+    "cosignature": {
+      "kind": "cosignature",
+      "witness": "w2.example",
+      "ts": 1767225627,
+      "checkpoint": {
+        "kind": "checkpoint",
+        "log": "gateway.example/gw-test-1",
+        "seq": 4,
+        "hash": "3b0cb13c8dc1ae0ce75df432a5d8d0ff22daaba3272fa9f4dcc6f67cbed808b1",
+        "ts": 1767225625
+      },
+      "checkpoint_sig": "6bacf019115a7b3d939756846704e0293bc3ef2ce20236c9a22dba3aabbcd2dfcb4e067bfc96fc5eb162416c52c0ca133f2c5a432fdca37626773fe9f28aa30f",
+      "checkpoint_pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160"
+    },
+    "sig": "2d218321da827e68300df4b5d4100cb7c05bde178874e29c02d60226fd06066f9728e74130c037f08cd547a853488fef1f48444cab8bcbb6a353c728a0d9d401",
+    "pubkey": "6ab7f5f213051de3d90fde4cb5b0028cfbbb747490931a92e73be7704139eb6f"
+  }
+]

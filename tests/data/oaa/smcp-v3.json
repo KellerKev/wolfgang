@@ -1,0 +1,16 @@
+{
+  "description": "SMCP v3 key schedule and envelope signature (specs/08).",
+  "secret_key": "interop-secret-value-32-bytes-xx",
+  "kdf_salt": "interop-salt",
+  "cipher_key_hex": "b0af7fe87454e8f6bc0f23536af2a6f7b9c49e339480f12ce617919f3c21ccd9",
+  "mac_key_hex": "c68909537fa0d9cba6806e8d86635a1ae06753ac24c5a29bf5500b01cba0024d",
+  "envelope": {
+    "id": "fixedid",
+    "type": "auth",
+    "timestamp": 1700000000,
+    "payload": {
+      "x": 1
+    }
+  },
+  "signature": "661c3041e7cc52690927113ca9bc39c08899613f94e7d770addecd349374f8ca"
+}

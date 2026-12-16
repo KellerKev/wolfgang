@@ -1,0 +1,86 @@
+{
+  "kind": "example-evidence-pack",
+  "version": 1,
+  "generated": "2026-01-01T04:01:00Z",
+  "statement": "Evidence the issuer can show for one account. Counts and settings only.",
+  "facts": {
+    "records": 2,
+    "allowed": 1,
+    "refused": 1,
+    "account_rules": [
+      "INTERNAL_DETAIL"
+    ],
+    "pack": 1
+  },
+  "gateway_posture": {
+    "attestation": {
+      "audit": {
+        "clock_synced": true,
+        "enabled": true,
+        "fsync": true,
+        "on_failure": "serve",
+        "prune": true,
+        "retention_days": 400,
+        "retention_hold": false,
+        "time_source": null
+      },
+      "bind": "127.0.0.1",
+      "config_hash": "5799898fe5286474bfb83654ac00722c8a77de973bc19c2b3a75da8402c2f193",
+      "instance_id": null,
+      "ledger": {
+        "first_seq": 0,
+        "head_hash": "1324b26ca4b81b221ccfadb827b98b1f9db27b0bbc7ef44524a401608bf830c2",
+        "key_rotations": 0,
+        "next_seq": 5
+      },
+      "loopback": true,
+      "name": "test gateway",
+      "pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160",
+      "subsystems": {
+        "pii": {
+          "action": "tokenize",
+          "enabled": true
+        },
+        "policy": {
+          "action": "block",
+          "enabled": true,
+          "rule_count": 2
+        }
+      },
+      "ts": 1767240050,
+      "version": "1.72.0"
+    },
+    "pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160",
+    "sig": "950f4a26747bd620f71a3bae152ed5c9a95a694a32693024998f7b5b83eebc07604a9d5b45b3ace9cec24b680d562f4415589b18c15b428ec5b42c2646521500"
+  },
+  "seal": {
+    "record": {
+      "agent_id": "control-plane",
+      "caller": null,
+      "decision": null,
+      "detail": null,
+      "handle": null,
+      "on_behalf_of": null,
+      "profile": null,
+      "purpose": null,
+      "req": null,
+      "result": "ok",
+      "role": null,
+      "target": null,
+      "tenant": "42",
+      "ts": 1767240060,
+      "action": "evidence_pack_issued",
+      "pack_sha256": "46c6ccac6f7367060d59008f1229e5f9562e00a1403d5efaa0bf6e8f048e954c",
+      "seq": 5,
+      "prev": "1324b26ca4b81b221ccfadb827b98b1f9db27b0bbc7ef44524a401608bf830c2",
+      "prev_ts": 1767240040,
+      "tseq": 2,
+      "tprev": "ff2356bbad14fa7ac3ef695502f061b5f7fe1cff62b71c618d12f4683eb22146",
+      "tprev_seq": 3,
+      "tprev_ts": 1767240030,
+      "hash": "94f20be6e5626284493dea650cdb2df6256bb0d1734822714b2ce0adf5165bbd",
+      "sig": "1a83a69cae65574492232073b7bf69d0cbd3225d03dbe88e8978eecd2fcabaf9e57bf801b1872f624bea0e9a789f310e5f9080b9936ceab3ed5f683b7f1d4a00"
+    },
+    "keys": "https://gateway.example/.well-known/oaa-instance-keys.json"
+  }
+}

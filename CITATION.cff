@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use or build on this work, please cite it as below."
+type: software
+title: "Wolfgang"
+version: "0.1.0"
+abstract: "A security- and privacy-first agent harness and the reference agent for Open Agent Attestation (OAA)."
+authors:
+  - family-names: Keller
+    given-names: Kevin
+    website: "https://kevinkeller.org"
+repository-code: "https://github.com/KellerKev/wolfgang"
+license: MIT

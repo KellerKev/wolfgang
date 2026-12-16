@@ -1,0 +1,51 @@
+{
+  "description": "Encrypted channel version 3 (specs/06 §6). Test-only keys and secrets. The HPKE cipher is one valid sealing of the secret bytes (sealing is randomised); a verifier checks that it opens with the X25519 key and the transcript as info.",
+  "hpke_suite": {
+    "kem": "DHKEM(X25519, HKDF-SHA256)",
+    "kem_id": 32,
+    "kdf": "HKDF-SHA256",
+    "kdf_id": 1,
+    "aead": "AES-256-GCM",
+    "aead_id": 2,
+    "mode": "base",
+    "aad": ""
+  },
+  "handshake": {
+    "pre_shared_secret": "oaa test vector: pre-shared secret",
+    "client_nonce": "aa1cd6ec550b60f9e8c07555021e5005",
+    "ts": 1767225600,
+    "versions": [
+      3,
+      2
+    ],
+    "proof_message": "oaa-channel-3 handshake\naa1cd6ec550b60f9e8c07555021e5005\n1767225600",
+    "proof": "ce6877c431dec704a1ddda889e70b7d6aea7c695fe3e82448792d8151a7fb1eb",
+    "session_id": "3f6c2a1e-5b7d-4c8e-9f0a-1b2c3d4e5f60",
+    "kem_private_key_hex": "aa1f0035a13f00b30015718a70cb38bd0dc3a9a87ae8a0cc489b4c3dab65e519",
+    "kem_public_key": "931cf0047cad4b128af428893ba4dfbf6cd1f52f311ee0693927173acbd3702b",
+    "server_pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160",
+    "signed_message": "oaa-channel-3\n3f6c2a1e-5b7d-4c8e-9f0a-1b2c3d4e5f60\n931cf0047cad4b128af428893ba4dfbf6cd1f52f311ee0693927173acbd3702b",
+    "server_sig": "f0689dcc5449ccde66b626d94a56edb2d449fb8dd7e50c502ab7a0c231aa461ecbd3ad4bc3097ba07ae595b4c5ae24647e27373bc20c9782b105730a8bc30604",
+    "transcript": "oaa-channel-3\n3f6c2a1e-5b7d-4c8e-9f0a-1b2c3d4e5f60\naa1cd6ec550b60f9e8c07555021e5005\n931cf0047cad4b128af428893ba4dfbf6cd1f52f311ee0693927173acbd3702b\n0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160",
+    "cipher": "oftbi8QU4r4x+MWFlAfVzx1KjVDIEb/pWlJ7EMBbqUVOsV3Y6GVl59EerJhcsOkq2wBRkM8OmHKlB+XsjIN/nAgdO7eAq5xj8idVQytuFZs=",
+    "secret_bytes_hex": "f80994bc591c7e0bdafed681ead94a34bfb8d609ce9ff39383e4ea2b6b8d31c3",
+    "salt_hex": "e0b649d0ae5cda384cbc437da1c3be9b11044e76ac178a28e5625ff34bf156c8",
+    "k_c2s_hex": "cac9a91bfee813eb21c865a913319c184573564a394c8f9f96d0a043d0033a5b",
+    "k_s2c_hex": "04eb05734b0787e47ffbf1e7726cf5b3dc636852737767aa1d7dd6a47529829f",
+    "confirm": "b619a9133b2d15a7a4f92f3977fc917be0069838329ac72cc42cdb3cd4773715"
+  },
+  "request": {
+    "nonce_hex": "267d066646abc9e0a9848cc1",
+    "envelope": "{\"headers\":{\"authorization\":\"Bearer test-only-agent-token\",\"x-malgra-attestation\":\"test-only.attestation.jwt\"},\"body_b64\":\"eyJtZXNzYWdlcyI6W3siY29udGVudCI6ImhlbGxvIiwicm9sZSI6InVzZXIifV0sIm1vZGVsIjoibSJ9\"}",
+    "body": "{\"messages\":[{\"content\":\"hello\",\"role\":\"user\"}],\"model\":\"m\"}",
+    "aad": "oaa-channel-3\n3f6c2a1e-5b7d-4c8e-9f0a-1b2c3d4e5f60\nc2s",
+    "sealed_hex": "267d066646abc9e0a9848cc1b5966fcf30e4b0dabff24093483efc890ebfcbb448bf4fcafafb8f4eb8c34dc46df256714d8659581706b70c8aed142be8c74156787d669f4cb738b3fcfd53f90486a2470d357e863f196d742e57593cc7049e8702e1beb6f23d16a480a1ec9527e0a438258fa3ae2d69aa1c46f83b6bcc0297520a020706e8f2c100d1a04f7a36ab98293272ab26f40c3efcf0dacd23c06e39ba28983a19b7ef2167c098beed28a901e6d00af37ac4505b32bbb5b0675717072122b063db3e01f6f8cba2a077cc792001b7d93865d6fc615fccec0608e5ead7e233845ba4298c5c5dba"
+  },
+  "unary_response": {
+    "index": 0,
+    "last": true,
+    "plaintext": "{\"choices\":[{\"message\":{\"content\":\"hi\",\"role\":\"assistant\"}}]}",
+    "aad_hex": "6f61612d6368616e6e656c2d330a33663663326131652d356237642d346338652d396630612d3162326333643465356636300a7332630a267d066646abc9e0a9848cc10000000001",
+    "sealed_hex": "1754dc00c4c809c22a8c1448904c85393d6037f710c8c786566faf51a335e4f7cebf919c805ae0c6d6d34c0251e03b157dfd004713e65de8106257fa0046e84553f4524dda55666e24b2a2e7969d1bfa19254f658c6f440842"
+  }
+}

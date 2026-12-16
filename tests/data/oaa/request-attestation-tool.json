@@ -1,0 +1,98 @@
+{
+  "description": "Request attestation for a tool call (specs/04 §1, §2, §4 step 5): one mcp[] item binding the tool and canonical_sha256 of its arguments, no prompt_sha256, the bound voucher of sandbox-voucher-bound.json with the sandbox proof over this jti and mcp[] (specs/05 §3). Signed with the test-only key pair of request-attestation.json. The token's iat and exp lie in the past: verify it, and its voucher, at verify_at.",
+  "tool": "search",
+  "arguments": {
+    "q": "Zürich"
+  },
+  "args_sha256": "ff55249860875de6cfc68974cf700a7484f04338e42b03db16961f363be0ad34",
+  "claims": {
+    "sub": "coder",
+    "aud": "malgra.test",
+    "iat": 1767229990,
+    "exp": 1767230110,
+    "jti": "fedcba9876543210fedcba9876543210",
+    "spans": [],
+    "mcp": [
+      {
+        "args_sha256": "ff55249860875de6cfc68974cf700a7484f04338e42b03db16961f363be0ad34",
+        "tool": "search"
+      }
+    ],
+    "env": {
+      "sandbox": {
+        "present": true,
+        "voucher": "sbx1.eyJhZ2VudCI6ImNvZGVyIiwiY25mIjoiMTM3YWY5NThiODI4NGQ5OGY3Yzc0YWVlZWI3M2Y5MmRjNDljZDY2ZDM4MmNiOTliNGNiOWM2ZWYyNDZhNjdjMyIsImNvbmZpZ19oYXNoIjoiYjdkOGI2ZGFmY2MwYThjYjJlMGNlZmNkYWUwNGU1YzY1MDc1NDVhZGVjYTdjMDQxOTRiOTYwNWZhNTI5MDI2OSIsImVncmVzcyI6WyIqLnBrZy5leGFtcGxlLm9yZyIsImFwaS5leGFtcGxlLmNvbSJdLCJleHAiOjE3NjczMTIwMDAsImlhdCI6MTc2NzIyNTYwMCwiaW1hZ2UiOiJzaGEyNTY6MjgyZTIzMWUyNzFmMjljMGE4NTIzOTQ1MGJiNDgxZTBmNGUyZjZiYTJhMWFkZWY4OGQ2MjM4YzIyN2EzZmY2YSIsImluZ3Jlc3MiOltdLCJsYXVuY2hlciI6Imhvc3QtMSIsIm5ldHdvcmtfbW9kZSI6InByb3h5IiwicHJvZmlsZSI6ImRldi10aWdodCIsInJlYWRvbmx5Ijp0cnVlLCJ2IjoxfQ.8edc523afb8f49d1707826930410f8444e75a0c201c73680d51f3ad22c3185f9b347985468feb378c081961ca2b54d562276aa1148d62cafe4bdff7820dbf00c",
+        "profile": "dev-tight",
+        "network_mode": "proxy",
+        "egress": [
+          "*.pkg.example.org",
+          "api.example.com"
+        ],
+        "readonly": true,
+        "config_hash": "b7d8b6dafcc0a8cb2e0cefcdae04e5c6507545adeca7c04194b9605fa5290269",
+        "proof": "6b75182ed05d7fb0cddb1e0afefa58762ba06c4bd83c7d655390c70ba64589b11f8275d7fa008502890ae703f61dca04594a582697d74405e24648b02d28730d"
+      }
+    },
+    "checks": []
+  },
+  "attestation_jwt": "eyJhbGciOiJSUzI1NiIsInR5cCI6Im9hYS1hdHQrand0In0.eyJzdWIiOiJjb2RlciIsImF1ZCI6Im1hbGdyYS50ZXN0IiwiaWF0IjoxNzY3MjI5OTkwLCJleHAiOjE3NjcyMzAxMTAsImp0aSI6ImZlZGNiYTk4NzY1NDMyMTBmZWRjYmE5ODc2NTQzMjEwIiwic3BhbnMiOltdLCJtY3AiOlt7ImFyZ3Nfc2hhMjU2IjoiZmY1NTI0OTg2MDg3NWRlNmNmYzY4OTc0Y2Y3MDBhNzQ4NGYwNDMzOGU0MmIwM2RiMTY5NjFmMzYzYmUwYWQzNCIsInRvb2wiOiJzZWFyY2gifV0sImVudiI6eyJzYW5kYm94Ijp7InByZXNlbnQiOnRydWUsInZvdWNoZXIiOiJzYngxLmV5SmhaMlZ1ZENJNkltTnZaR1Z5SWl3aVkyNW1Jam9pTVRNM1lXWTVOVGhpT0RJNE5HUTVPR1kzWXpjMFlXVmxaV0kzTTJZNU1tUmpORGxqWkRZMlpETTRNbU5pT1RsaU5HTmlPV00yWldZeU5EWmhOamRqTXlJc0ltTnZibVpwWjE5b1lYTm9Jam9pWWpka09HSTJaR0ZtWTJNd1lUaGpZakpsTUdObFptTmtZV1V3TkdVMVl6WTFNRGMxTkRWaFpHVmpZVGRqTURReE9UUmlPVFl3TldaaE5USTVNREkyT1NJc0ltVm5jbVZ6Y3lJNld5SXFMbkJyWnk1bGVHRnRjR3hsTG05eVp5SXNJbUZ3YVM1bGVHRnRjR3hsTG1OdmJTSmRMQ0psZUhBaU9qRTNOamN6TVRJd01EQXNJbWxoZENJNk1UYzJOekl5TlRZd01Dd2lhVzFoWjJVaU9pSnphR0V5TlRZNk1qZ3laVEl6TVdVeU56Rm1NamxqTUdFNE5USXpPVFExTUdKaU5EZ3haVEJtTkdVeVpqWmlZVEpoTVdGa1pXWTRPR1EyTWpNNFl6SXlOMkV6Wm1ZMllTSXNJbWx1WjNKbGMzTWlPbHRkTENKc1lYVnVZMmhsY2lJNkltaHZjM1F0TVNJc0ltNWxkSGR2Y210ZmJXOWtaU0k2SW5CeWIzaDVJaXdpY0hKdlptbHNaU0k2SW1SbGRpMTBhV2RvZENJc0luSmxZV1J2Ym14NUlqcDBjblZsTENKMklqb3hmUS44ZWRjNTIzYWZiOGY0OWQxNzA3ODI2OTMwNDEwZjg0NDRlNzVhMGMyMDFjNzM2ODBkNTFmM2FkMjJjMzE4NWY5YjM0Nzk4NTQ2OGZlYjM3OGMwODE5NjFjYTJiNTRkNTYyMjc2YWExMTQ4ZDYyY2FmZTRiZGZmNzgyMGRiZjAwYyIsInByb2ZpbGUiOiJkZXYtdGlnaHQiLCJuZXR3b3JrX21vZGUiOiJwcm94eSIsImVncmVzcyI6WyIqLnBrZy5leGFtcGxlLm9yZyIsImFwaS5leGFtcGxlLmNvbSJdLCJyZWFkb25seSI6dHJ1ZSwiY29uZmlnX2hhc2giOiJiN2Q4YjZkYWZjYzBhOGNiMmUwY2VmY2RhZTA0ZTVjNjUwNzU0NWFkZWNhN2MwNDE5NGI5NjA1ZmE1MjkwMjY5IiwicHJvb2YiOiI2Yjc1MTgyZWQwNWQ3ZmIwY2RkYjFlMGFmZWZhNTg3NjJiYTA2YzRiZDgzYzdkNjU1MzkwYzcwYmE2NDU4OWIxMWY4Mjc1ZDdmYTAwODUwMjg5MGFlNzAzZjYxZGNhMDQ1OTRhNTgyNjk3ZDc0NDA1ZTI0NjQ4YjAyZDI4NzMwZCJ9fSwiY2hlY2tzIjpbXX0.O8VERUanGg9qSkiWLbXU71moqdz3xtyt8Fv53uV0tPT0QKybyXGMX2zAJ4oBQeJH_Aa9a3RZfe2wnR8AMlcKzor33nRBqj1JDSbE691a8LCe9If1a40E5y1Oef3G0ksOeC11cuYTlBQDF5v9P4cBqjkec4KKiBIJgOzjxTfY_eOMOrbUA_DXJYRonaOAUMo-49EWINBoVuEEiyv7f-N8k4DWUWG2xqi9cty0FuuaMyYlN1Yh8yonHYwHtqfqGsXu8o8cojE9aDtw3lS9s7yjN0L_HxEtQN7vtXxC94VUvNmku22gLmq9RuDTw7ykqQty5LkfvQ46iXyJhQffIf81eQ",
+  "rsa_public_key_pem": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAiXUXwVuHs/DNsB/gCspQ\n7lFXKkRUkUTJdJJuIdny1ouXNjb5qEL8awN/SRxkmSm3+qouWzuowMEjrMVCtVGZ\nwS7f+sBFsofyTtspMahba1GS4UBFJo1PclLko3wewlqf/d3tnU9TWk01rhz+UPGh\nuwLnqLrcKawIpmNXjswXmpAjMLVcrUHu7bT4ggP0jLUQgmfANobCCuQgIjC4bGz/\nv2ruZTfAq4KGtHnb43IJrUdXFdcEg2LqeuPg09mqwCsP8KjZ/f/7XxFPA4a26tW8\nnT/MxBaFkprWqmTNGJ7CexjfmpA2SeUzPoGdhWDoa9ye1YAKGv2Bkc6KzXhRQb47\nbwIDAQAB\n-----END PUBLIC KEY-----\n",
+  "launcher_id": "host-1",
+  "launcher_pubkey": "93a6a4fd066f2a021af0d06b990958925e3b72e5907436e7c90a7a6b0a999d05",
+  "verify_at": 1767230000,
+  "refuse": [
+    {
+      "case": "the same token for other arguments",
+      "tool": "search",
+      "arguments": {
+        "q": "Zurich"
+      },
+      "attestation_jwt": "same",
+      "error": "does not cover"
+    },
+    {
+      "case": "the same token for another tool",
+      "tool": "fetch",
+      "arguments": {
+        "q": "Zürich"
+      },
+      "attestation_jwt": "same",
+      "error": "does not cover"
+    },
+    {
+      "case": "the same token as an inference request's attestation",
+      "body": {
+        "q": "Zürich"
+      },
+      "attestation_jwt": "same",
+      "error": "prompt_sha256"
+    },
+    {
+      "case": "an mcp[] item that covers the call says block",
+      "tool": "search",
+      "arguments": {
+        "q": "Zürich"
+      },
+      "claims": {
+        "sub": "coder",
+        "aud": "malgra.test",
+        "iat": 1767229990,
+        "exp": 1767230110,
+        "jti": "00112233445566778899aabbccddeeff",
+        "spans": [],
+        "mcp": [
+          {
+            "server": "notes",
+            "tool": "search",
+            "args_sha256": "ff55249860875de6cfc68974cf700a7484f04338e42b03db16961f363be0ad34",
+            "verdict": "block"
+          }
+        ],
+        "env": {},
+        "checks": []
+      },
+      "attestation_jwt": "eyJhbGciOiJSUzI1NiIsInR5cCI6Im9hYS1hdHQrand0In0.eyJzdWIiOiJjb2RlciIsImF1ZCI6Im1hbGdyYS50ZXN0IiwiaWF0IjoxNzY3MjI5OTkwLCJleHAiOjE3NjcyMzAxMTAsImp0aSI6IjAwMTEyMjMzNDQ1NTY2Nzc4ODk5YWFiYmNjZGRlZWZmIiwic3BhbnMiOltdLCJtY3AiOlt7InNlcnZlciI6Im5vdGVzIiwidG9vbCI6InNlYXJjaCIsImFyZ3Nfc2hhMjU2IjoiZmY1NTI0OTg2MDg3NWRlNmNmYzY4OTc0Y2Y3MDBhNzQ4NGYwNDMzOGU0MmIwM2RiMTY5NjFmMzYzYmUwYWQzNCIsInZlcmRpY3QiOiJibG9jayJ9XSwiZW52Ijp7fSwiY2hlY2tzIjpbXX0.TDR0NhleY2PhEp6SzkfCmO1dEFcaGc0tjFQ5je9LWrzgaT16mnLrJSGDWGn3KtEVb5b_aQ-kxANmLXPptgGmKv8xe16DalZbhYNT13ZwDFXjiKPGVy219qzU9zGyAVoMJWjERHWwTWjoubqDQ2AI2mJDMdeY8urpNCOjkEbGgegpKko0eC0oFrtEkHgUPTGy1gxtBUVmIcakwgcTad6-b-Fj8nwpscJV0b63a3YLj_znhIPP7NOShzAhRRAtqC_Li7DLw-N4bLAwoXbCm7WROs2bbBEW8Y8Pi3b71TS2VFYLOwqjdE-ZZxVdn-X0IGhhQ5Y73Yu4oDtSzMEJ9LqFwQ",
+      "error": "says block"
+    }
+  ]
+}

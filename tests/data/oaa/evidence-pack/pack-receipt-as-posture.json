@@ -1,0 +1,66 @@
+{
+  "kind": "example-evidence-pack",
+  "version": 1,
+  "generated": "2026-01-01T04:01:00Z",
+  "statement": "Evidence the issuer can show for one account. Counts and settings only.",
+  "facts": {
+    "records": 2,
+    "allowed": 1,
+    "refused": 1,
+    "account_rules": [
+      "INTERNAL_DETAIL"
+    ],
+    "pack": 3
+  },
+  "gateway_posture": {
+    "attestation": {
+      "agent": "coder",
+      "config_hash": "5799898fe5286474bfb83654ac00722c8a77de973bc19c2b3a75da8402c2f193",
+      "instance": null,
+      "ledger_hash": "1324b26ca4b81b221ccfadb827b98b1f9db27b0bbc7ef44524a401608bf830c2",
+      "ledger_seq": 4,
+      "model": "frontier-1",
+      "pii": "none",
+      "policy": "allow",
+      "req": "44dd55ee66ff7700",
+      "request_sha256": null,
+      "route": "frontier",
+      "sandbox": "none",
+      "tenant": "42",
+      "ts": 1767240020,
+      "ver": "1.72.0"
+    },
+    "pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160",
+    "sig": "a8971ede919a7a60a2ae9aa3290ecdaf1238dfd8531107b199ebce57bc5f295567d9a02d8c43889b71cb9a9a3f0bb7aa8cb1a201ec6d5102e7f278d7cd883201"
+  },
+  "seal": {
+    "record": {
+      "agent_id": "control-plane",
+      "caller": null,
+      "decision": null,
+      "detail": null,
+      "handle": null,
+      "on_behalf_of": null,
+      "profile": null,
+      "purpose": null,
+      "req": null,
+      "result": "ok",
+      "role": null,
+      "target": null,
+      "tenant": "42",
+      "ts": 1767240062,
+      "action": "evidence_pack_issued",
+      "pack_sha256": "f1dfe63878c7742323e9e49e2664a5a89b2c73cb65e0840fd65cab0f6544e7f7",
+      "seq": 7,
+      "prev": "45800d34e982d766624300a6705864826b59bdf9f01dfe0183b8154bf47c88b1",
+      "prev_ts": 1767240061,
+      "tseq": 4,
+      "tprev": "45800d34e982d766624300a6705864826b59bdf9f01dfe0183b8154bf47c88b1",
+      "tprev_seq": 6,
+      "tprev_ts": 1767240061,
+      "hash": "3c8608f6012bbf4712af6710e58884ad2e96bf44eebe75b53f5855cdfdaa0352",
+      "sig": "ebe827c33f6219fa565a91a7b53f7886db3bf0674cd847766a04c458818bf6ce4ad1f7467bdd0651f37c7f1ff9f48e1d1f3df973453f12b87a336dbdda82c202"
+    },
+    "keys": "https://gateway.example/.well-known/oaa-instance-keys.json"
+  }
+}

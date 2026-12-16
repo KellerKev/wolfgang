@@ -1,0 +1,38 @@
+[
+  {
+    "cosignature": {
+      "kind": "cosignature",
+      "witness": "w1.example",
+      "ts": 1767225613,
+      "checkpoint": {
+        "kind": "checkpoint",
+        "log": "gateway.example/gw-test-1",
+        "seq": 3,
+        "hash": "0098b5b0c6924844d3722272dcd8e46d791978091ed008263956a0abd078e217",
+        "ts": 1767225612
+      },
+      "checkpoint_sig": "bdb69e9ea09b5db8aa9682856a0bf505640455c680129088f035e6220454a14189cd778e6d9c2dfa313265043dd5cbbc665e7a115c46a685cc61b0e23ec0ee09",
+      "checkpoint_pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160"
+    },
+    "sig": "c20e9aba9802f4af7e41b92fa8d03e65f6788b3e72341e7518e840a997a56e3c8d70f73a4639cce651355f3009a9e728256491a80ac548f6e1a59c20269ff90e",
+    "pubkey": "1fd8aebcb691826ec0ebba74bc258e0c271cd64c2663f4ee8aa308241ed4211e"
+  },
+  {
+    "cosignature": {
+      "kind": "cosignature",
+      "witness": "w2.example",
+      "ts": 1767225615,
+      "checkpoint": {
+        "kind": "checkpoint",
+        "log": "gateway.example/gw-test-1",
+        "seq": 3,
+        "hash": "1a702e78b52f55639ef0c2f10ecca707ac1a4a0fcc75fbd72f45e9b025c94a94",
+        "ts": 1767225614
+      },
+      "checkpoint_sig": "bf1df9597187c75a274bf1f72e68f21e46d0cd865176c5a3449dc1fcccad3d160f0548eaccfa2ecd9ae390bd5afa8f24a79806b0944bed947a44c347ac4f1f00",
+      "checkpoint_pubkey": "0f29a3d1c372085cdddbc8f817a7014fd15c130b1cb20bef9587a03c21634160"
+    },
+    "sig": "09b51fb66e09a09458e7c5b55e2873bc8e793ba366de35ce2f95fbcb5f5c52c5e0572f4294962938f69e3e3fe48766226435442606cc5cef31f84c5ad803ca01",
+    "pubkey": "6ab7f5f213051de3d90fde4cb5b0028cfbbb747490931a92e73be7704139eb6f"
+  }
+]

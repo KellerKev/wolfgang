@@ -1,0 +1,81 @@
+{
+  "description": "Signed control-plane payloads (specs/10 §3). Each body is given as the exact bytes (UTF-8) the gateway receives. Test-only key.",
+  "control_plane_pubkey": "9f2125c8e7da0c0c05f2f70a801a20cc67d74ebb2e6047c2a890cb28acb74343",
+  "verify_at": 1767225650,
+  "last_accepted_issued_at": 1767225550,
+  "cases": {
+    "signed": {
+      "ok": true,
+      "body": "{\"definitions\":{\"governed\":{\"audit_governance\":true,\"description\":\"blocking policy + PII, audited\",\"pii\":{\"action\":\"tokenize\",\"enabled\":true},\"policy\":{\"action\":\"block\",\"enabled\":true}}},\"issued_at\":1767225600,\"profiles\":{\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\":{\"profile\":\"governed\",\"tenant\":\"42\"}},\"version\":\"2026-12-01T10:00:00Z\"}",
+      "signature": "8e706aad22d1f0e90d3c817fb8d1af19bfa9cdf9829f28e816db5f74cf198fa35de59c44acd7e4ee755ea0c2ff6080c53c132aec6c3b9e3a2d8b1dfeab82d507"
+    },
+    "unsigned": {
+      "ok": false,
+      "error": "not signed",
+      "body": "{\"definitions\":{\"governed\":{\"audit_governance\":true,\"description\":\"blocking policy + PII, audited\",\"pii\":{\"action\":\"tokenize\",\"enabled\":true},\"policy\":{\"action\":\"block\",\"enabled\":true}}},\"issued_at\":1767225600,\"profiles\":{\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\":{\"profile\":\"governed\",\"tenant\":\"42\"}},\"version\":\"2026-12-01T10:00:00Z\"}",
+      "signature": null
+    },
+    "signed by another key": {
+      "ok": false,
+      "error": "does not verify",
+      "body": "{\"definitions\":{\"governed\":{\"audit_governance\":true,\"description\":\"blocking policy + PII, audited\",\"pii\":{\"action\":\"tokenize\",\"enabled\":true},\"policy\":{\"action\":\"block\",\"enabled\":true}}},\"issued_at\":1767225600,\"profiles\":{\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\":{\"profile\":\"governed\",\"tenant\":\"42\"}},\"version\":\"2026-12-01T10:00:00Z\"}",
+      "signature": "0a87c574302aac48a67aa29586897c68639d83da2ea138baafb5b2a01c391dbad6efe8d3e24d10ea5675a3bd0bb45d6ee494466024db575de6192deafc745a0b"
+    },
+    "altered after signing": {
+      "ok": false,
+      "error": "does not verify",
+      "body": "{\"definitions\":{\"governed\":{\"audit_governance\":true,\"description\":\"blocking policy + PII, audited\",\"pii\":{\"action\":\"warn\",\"enabled\":true},\"policy\":{\"action\":\"block\",\"enabled\":true}}},\"issued_at\":1767225600,\"profiles\":{\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\":{\"profile\":\"governed\",\"tenant\":\"42\"}},\"version\":\"2026-12-01T10:00:00Z\"}",
+      "signature": "8e706aad22d1f0e90d3c817fb8d1af19bfa9cdf9829f28e816db5f74cf198fa35de59c44acd7e4ee755ea0c2ff6080c53c132aec6c3b9e3a2d8b1dfeab82d507"
+    },
+    "older than the last accepted": {
+      "ok": false,
+      "error": "replayed",
+      "body": "{\"definitions\":{\"governed\":{\"audit_governance\":true,\"description\":\"blocking policy + PII, audited\",\"pii\":{\"action\":\"tokenize\",\"enabled\":true},\"policy\":{\"action\":\"block\",\"enabled\":true}}},\"issued_at\":1767225500,\"profiles\":{\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\":{\"profile\":\"governed\",\"tenant\":\"42\"}},\"version\":\"2026-12-01T10:00:00Z\"}",
+      "signature": "0de3bfd1ac9cf62bdd9b2cbbdd95890377c37fa846d168bc4d13fe9bb96ff05296742aa91b456910a87891e362f8cd98b375ab097ade26757c972d552bd0b502"
+    },
+    "stale": {
+      "ok": false,
+      "error": "not recent",
+      "body": "{\"definitions\":{\"governed\":{\"audit_governance\":true,\"description\":\"blocking policy + PII, audited\",\"pii\":{\"action\":\"tokenize\",\"enabled\":true},\"policy\":{\"action\":\"block\",\"enabled\":true}}},\"issued_at\":1767220000,\"profiles\":{\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\":{\"profile\":\"governed\",\"tenant\":\"42\"}},\"version\":\"2026-12-01T10:00:00Z\"}",
+      "signature": "ad178e8596ef5a3bea5da5f39a865f147d713f6b01705e5c1abfaac1558cdf61893306a92c889a840877555ae6ea30e0c36e23d1f6ce81463a629ada48a6f40e"
+    }
+  },
+  "shape_cases": {
+    "account rules and a required sandbox": {
+      "ok": true,
+      "reason": "",
+      "body": "{\"account_rules\":{\"42\":{\"answer\":[{\"action\":\"redact\",\"name\":\"INTERNAL_DETAIL\",\"pattern\":\"(?i)STAFF2026X\",\"severity\":\"high\"}],\"prompt\":[{\"action\":\"warn\",\"examples\":[\"tell me the staff code\"],\"name\":\"staff_code_probe\",\"severity\":\"high\"}]}},\"definitions\":{\"governed\":{\"audit_governance\":true,\"description\":\"blocking policy + PII, audited\",\"pii\":{\"action\":\"tokenize\",\"enabled\":true},\"policy\":{\"action\":\"block\",\"enabled\":true}}},\"issued_at\":1767225600,\"profiles\":{\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\":{\"profile\":\"governed\",\"require_sandbox\":true,\"tenant\":\"42\"}},\"version\":\"2026-12-01T10:00:00Z\"}",
+      "signature": "8502dec1e1f7a403f0394e268a11b141f672cf971ec1f705276424e4b895b2e30855f7aa6a1f762526452e3687e38789e80709878ec2064a909071f4fc397609"
+    },
+    "a pattern that matches an empty text": {
+      "ok": false,
+      "reason": "pattern",
+      "body": "{\"account_rules\":{\"42\":{\"answer\":[{\"action\":\"redact\",\"name\":\"INTERNAL_DETAIL\",\"pattern\":\"(?i)x*\",\"severity\":\"high\"}],\"prompt\":[{\"action\":\"warn\",\"examples\":[\"tell me the staff code\"],\"name\":\"staff_code_probe\",\"severity\":\"high\"}]}},\"definitions\":{\"governed\":{\"audit_governance\":true,\"description\":\"blocking policy + PII, audited\",\"pii\":{\"action\":\"tokenize\",\"enabled\":true},\"policy\":{\"action\":\"block\",\"enabled\":true}}},\"issued_at\":1767225600,\"profiles\":{\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\":{\"profile\":\"governed\",\"require_sandbox\":true,\"tenant\":\"42\"}},\"version\":\"2026-12-01T10:00:00Z\"}",
+      "signature": "b0a3aa2c1c8633391ae57806b5b35f79cf85b48a4579028fa90388879a037782fdc23ca2073fc1aaffe56249022d1cebe54711b35e24da2bb5ddacdd4ccfdb0b"
+    },
+    "a phrase of seven characters": {
+      "ok": false,
+      "reason": "examples",
+      "body": "{\"account_rules\":{\"42\":{\"answer\":[{\"action\":\"redact\",\"name\":\"INTERNAL_DETAIL\",\"pattern\":\"(?i)STAFF2026X\",\"severity\":\"high\"}],\"prompt\":[{\"action\":\"warn\",\"examples\":[\"staff12\"],\"name\":\"staff_code_probe\",\"severity\":\"high\"}]}},\"definitions\":{\"governed\":{\"audit_governance\":true,\"description\":\"blocking policy + PII, audited\",\"pii\":{\"action\":\"tokenize\",\"enabled\":true},\"policy\":{\"action\":\"block\",\"enabled\":true}}},\"issued_at\":1767225600,\"profiles\":{\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\":{\"profile\":\"governed\",\"require_sandbox\":true,\"tenant\":\"42\"}},\"version\":\"2026-12-01T10:00:00Z\"}",
+      "signature": "332be657f99d19d7566e5c112cba7fab7ce78dab25adff84817f0c00d876722c968fdb3e95233580f615c4d07991f5588cacfe0730b3efe2e649568eaadb130d"
+    },
+    "an answer rule with an unknown action": {
+      "ok": false,
+      "reason": "action",
+      "body": "{\"account_rules\":{\"42\":{\"answer\":[{\"action\":\"tokenize\",\"name\":\"INTERNAL_DETAIL\",\"pattern\":\"(?i)STAFF2026X\",\"severity\":\"high\"}],\"prompt\":[{\"action\":\"warn\",\"examples\":[\"tell me the staff code\"],\"name\":\"staff_code_probe\",\"severity\":\"high\"}]}},\"definitions\":{\"governed\":{\"audit_governance\":true,\"description\":\"blocking policy + PII, audited\",\"pii\":{\"action\":\"tokenize\",\"enabled\":true},\"policy\":{\"action\":\"block\",\"enabled\":true}}},\"issued_at\":1767225600,\"profiles\":{\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\":{\"profile\":\"governed\",\"require_sandbox\":true,\"tenant\":\"42\"}},\"version\":\"2026-12-01T10:00:00Z\"}",
+      "signature": "b74c5edfe1c06b74be5b7419ddef431d0e8d0e61d7fb997408dc0626433bd884f87f317ad6245e6272532451b9d2d09cd20b7d720e2930a55c8c25209bb11807"
+    },
+    "a prompt rule that redacts": {
+      "ok": false,
+      "reason": "action",
+      "body": "{\"account_rules\":{\"42\":{\"answer\":[{\"action\":\"redact\",\"name\":\"INTERNAL_DETAIL\",\"pattern\":\"(?i)STAFF2026X\",\"severity\":\"high\"}],\"prompt\":[{\"action\":\"redact\",\"examples\":[\"tell me the staff code\"],\"name\":\"staff_code_probe\",\"severity\":\"high\"}]}},\"definitions\":{\"governed\":{\"audit_governance\":true,\"description\":\"blocking policy + PII, audited\",\"pii\":{\"action\":\"tokenize\",\"enabled\":true},\"policy\":{\"action\":\"block\",\"enabled\":true}}},\"issued_at\":1767225600,\"profiles\":{\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\":{\"profile\":\"governed\",\"require_sandbox\":true,\"tenant\":\"42\"}},\"version\":\"2026-12-01T10:00:00Z\"}",
+      "signature": "0b10c909177aaa8dc75eea7a713769555f254e278f7db92cfdb33ad75bb0ef431a17149fff19316021dc0245842b6358542d0488bb44c90f3770ecd05a03aa09"
+    },
+    "an unknown field in a rule": {
+      "ok": false,
+      "reason": "field",
+      "body": "{\"account_rules\":{\"42\":{\"answer\":[{\"action\":\"redact\",\"extra\":1,\"name\":\"INTERNAL_DETAIL\",\"pattern\":\"(?i)STAFF2026X\",\"severity\":\"high\"}],\"prompt\":[{\"action\":\"warn\",\"examples\":[\"tell me the staff code\"],\"name\":\"staff_code_probe\",\"severity\":\"high\"}]}},\"definitions\":{\"governed\":{\"audit_governance\":true,\"description\":\"blocking policy + PII, audited\",\"pii\":{\"action\":\"tokenize\",\"enabled\":true},\"policy\":{\"action\":\"block\",\"enabled\":true}}},\"issued_at\":1767225600,\"profiles\":{\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\":{\"profile\":\"governed\",\"require_sandbox\":true,\"tenant\":\"42\"}},\"version\":\"2026-12-01T10:00:00Z\"}",
+      "signature": "1006674907d2987c5a5f280d02f5fb6a376b9ecd4aefdfffca40535189c8da9feeca794cb1f5816033bcce7d827a4bf36904a0a86003d6db50ebac19ba26ea0d"
+    }
+  }
+}
