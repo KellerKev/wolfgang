@@ -56,11 +56,11 @@ first.
 
 - **Blocked in plan mode:** `bash`, `write`, `edit`, `lakesh_query`, every MCP and SMCP tool, and any
   tool a plugin marks as plan-blocked. Searches, memory notes and todos still work.
-- **Entering:** `/plan` toggles it. Ctrl+P in the terminal UI cycles Normal → Plan → Bypass. The
+- **Entering:** `/plan` toggles it. Ctrl+P in the terminal UI switches between Normal and Plan. The
   model can also enter it itself (`enter_plan_mode`), which auto plan encourages.
 - **Leaving:** the model presents its plan (`exit_plan_mode`). The terminal UI shows the plan with
-  *Execute now*, *Execute in background* and *Reject*. Both Execute options approve the plan. Tab
-  opens a comment box, and Esc rejects; a comment on a rejection goes back to the model as
+  *Execute now* and *Reject*. Tab opens a comment box (a comment on an approval goes to the model
+  with it), and Esc rejects; a comment on a rejection goes back to the model as
   feedback. The plain REPL asks `Approve this plan? [y/n]`.
 
 ### Self-verification
@@ -99,8 +99,8 @@ concise summary, so a large exploration does not fill your main conversation.
 ### Todos and questions
 
 - **Todos.** With `todos` on, the model is asked to keep a checklist (`todo_write`) with exactly one
-  item in progress. `/todos` shows it. The list is stored in `~/.wolfgang/tasks.json`, so it is
-  shared by all projects and stays after `/clear`.
+  item in progress. `/todos` shows it. Each project folder has its own list, stored in
+  `~/.wolfgang/tasks.json`; it stays after `/clear`.
 - **Clarifying questions.** With `clarify` on, the model asks through `ask_user_question`: one to
   four questions, each with two to four options plus *Something else*. The terminal UI shows a
   panel (Left/Right between questions, Esc cancels); the REPL shows numbered choices. If the model
@@ -119,9 +119,11 @@ You see what the agent is about to do before it happens, and decide how far your
 - writing or editing a file, with a diff of the change
 - running a shell command, showing the exact command
 - reading a file in a folder you have not yet allowed
+- `glob`, `grep` or `ls` in a folder outside the project that you have not yet allowed to be read
+  (the same permission as `read`)
 - `web_search`, every MCP and SMCP tool, and `lakesh_query`
 
-`glob`, `grep` and `ls` do not ask.
+`glob`, `grep` and `ls` inside the project folder do not ask.
 
 **How far an answer reaches:**
 
@@ -174,7 +176,7 @@ You see what the agent is about to do before it happens, and decide how far your
 Shell commands run without Wolfgang's own secrets in their environment; see [Commands and
 configuration](reference.md#harness).
 
-**Bypass.** `/bypass`, the `--bypass` (or `--yolo`) flag, or Ctrl+P twice in the terminal UI
+**Bypass.** `/bypass` or the `--bypass` (or `--yolo`) flag
 answers every approval prompt with *allow*, for this session only. That includes reads, web search,
 MCP/SMCP tools and lakesh queries. It never answers your saved *Deny* decisions, and it does not lift:
 
@@ -184,7 +186,7 @@ MCP/SMCP tools and lakesh queries. It never answers your saved *Deny* decisions,
 - private-session refusals
 - the never-allowed paths above
 
-`/safeguards` turns approvals back on. The header shows `[BYPASS]` while it is active. A sandbox
+`/safeguards` (or Ctrl+P in the terminal UI) turns approvals back on. The header shows `[BYPASS]` while it is active. A sandbox
 profile can refuse bypass ([Sandboxes](SANDBOX.md)).
 
 **In the plain REPL** (`wolfgang --no-tui`) the same question is asked on the terminal:
@@ -227,7 +229,6 @@ accepted.
 | `memory_consolidate` | Merges near-duplicate notes with the model; only with `apply=true`. | Reducing clutter. |
 | `code_search` | Semantic search over this project's code; see [Code search](#code-search). | Questions like "where is X handled". |
 | `lakesh_profiles` / `lakesh_query` | Lists catalogs; runs read-only SQL; see [lakesh](#querying-lakehouses--databases-lakesh). | Answering data questions. |
-| `task_step_add` / `task_step_done` | Adds or completes a step of a task in `~/.wolfgang/tasks.json`. | Tasks created by a provider plugin's task tools. |
 
 **External tools.** The model sees tools from [MCP and SMCP](#mcp-and-smcp-tools) servers as
 `mcp__<server>__<tool>` and `smcp__<server>__<tool>`. Plugins can add their own tools.
@@ -646,17 +647,13 @@ Long sessions keep working without you trimming the history.
 | Up / Down | Earlier prompts (kept in `~/.wolfgang/tui_prompt_history.jsonl`) |
 | `/` | Command list with completion (Up/Down, Tab or Enter, Esc) |
 | Esc | Close a dialog, or stop the current answer |
-| Ctrl+P | Cycle mode: Normal → Plan → **Bypass** → Normal |
+| Ctrl+P | Switch between Normal and Plan; while bypass is on, turn it off |
 | Ctrl+T | Pick a model |
 | Ctrl+Y | Pick a connection (only with a provider plugin that has connections) |
 | Ctrl+L | Clear the conversation; like `/clear`, this also ends a private session |
 | Ctrl+V | Paste an image (macOS) |
 | Ctrl+Alt+C | Copy the focused message |
 | Ctrl+D | Quit |
-
-> **Ctrl+P passes through Bypass.** Pressing it twice from Normal turns on Bypass, in which every
-> action runs without asking. The header shows `[BYPASS]`. Press Ctrl+P once more to return to
-> Normal.
 
 - Selecting text with the mouse copies it to the clipboard (OSC 52, so it also works over SSH in
   terminals that support it).

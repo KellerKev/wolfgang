@@ -4,6 +4,45 @@ All notable changes to Wolfgang are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to
 adopt [Semantic Versioning](https://semver.org/) from its first tagged release.
 
+## Unreleased
+
+### Added
+
+- `scripts/setup.sh`: installs Wolfgang when missing and sets up a provider in one step on Linux
+  and macOS (`sh setup.sh ollama`, `sh setup.sh ollama-cloud`, any preset), with the key in the
+  encrypted store protected by a key file or a passphrase.
+- An `ollama-cloud` preset for Ollama's hosted models (`OLLAMA_API_KEY`), recommending the most
+  popular ones that call tools.
+- `wolfgang provider add … --recommended` adds every recommended model the provider offers;
+  `wolfgang provider show <preset>` prints one preset as `key=value` lines.
+
+- `reasoning = true` on a model entry: OpenAI's o-series and GPT-5 and gpt-oss get
+  `max_completion_tokens`, their default temperature and `reasoning_effort`, from `/think effort`
+  or the entry's own `reasoning_effort`. The OpenAI and Groq presets set it.
+
+### Changed
+
+- Ctrl+P switches only between Normal and Plan; while bypass is on it turns bypass off. Bypass is
+  turned on only by `/bypass` or `--bypass`.
+- `glob`, `grep` and `ls` outside the project folder need the same folder read permission as
+  `read`; inside the project they still run without asking.
+- Each project folder has its own todo list.
+- The gateway receipt check for unrecorded allowed requests fetches the gateway's signed
+  governance statement by itself, not only when triage is on.
+- The plan dialog offers Execute now and Reject; *Execute in background* ran nothing differently.
+- `task_step_add` and `task_step_done` are no longer offered to the model: no model-facing tool
+  creates a task.
+
+### Fixed
+
+- `wolfgang provider add` from a shell exits with 1 when nothing was added (no key, unknown
+  preset, no model).
+- The `/provider` usage and help list the OpenAI, Anthropic, Gemini, Groq and Ollama Cloud presets.
+- The OpenAI preset's newest models (GPT-5, o-series) refused requests carrying `max_tokens` and
+  temperature 0.7.
+- `glob` with an absolute pattern searched inside the project instead of at that path.
+- `secrets.inject` refuses names that cannot be environment variable names, and says why.
+
 ## [0.1.1] — 2026-12-16
 
 ### Added

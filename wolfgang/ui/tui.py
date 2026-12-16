@@ -735,7 +735,7 @@ def slash_commands() -> list[tuple[str, str]]:
 
 def _keys_hint() -> str:
     conn = " · Ctrl+Y connection" if oc._provider_present() else ""
-    return f"Ctrl+P mode (normal/plan/bypass) · Ctrl+T model{conn} · Ctrl+L clear · Ctrl+D quit"
+    return f"Ctrl+P plan mode · Ctrl+T model{conn} · Ctrl+L clear · Ctrl+D quit"
 
 
 def _format_slash_help() -> str:
@@ -767,7 +767,7 @@ class PlanOverlay(Container):
         def __init__(self, request_id: str, decision: str, comment: str = "") -> None:
             super().__init__()
             self.request_id = request_id
-            self.decision = decision  # execute_now|execute_background|reject
+            self.decision = decision  # execute_now|reject
             self.comment = comment
 
     def compose(self) -> ComposeResult:
@@ -776,7 +776,6 @@ class PlanOverlay(Container):
             yield Markdown(self._detail or "", id="approval-detail")
             opts = [
                 Option("  Execute now", id="execute_now"),
-                Option("  Execute in background", id="execute_background"),
                 Option("  Reject", id="reject"),
             ]
             yield OptionList(*opts, id="picker-list")
@@ -2353,14 +2352,12 @@ class WolfgangApp(App):
             pass
 
     def on_plan_overlay_decision(self, event: PlanOverlay.Decision) -> None:
-        approved = event.decision in ("execute_now", "execute_background")
-        background = event.decision == "execute_background"
+        approved = event.decision == "execute_now"
         comment = str(event.comment or "").strip()
 
         with self._approval_lock:
             self._plan_result[event.request_id] = {
                 "approved": bool(approved),
-                "background": bool(background),
                 "comment": comment,
                 "decision": str(event.decision or "reject"),
                 "feedback": comment if not approved else "",
@@ -2712,25 +2709,19 @@ class WolfgangApp(App):
     # --- Actions ---
 
     def action_cycle_mode(self) -> None:
-        """Cycle through modes: Normal → Plan → Bypass → Normal (Ctrl+P)."""
-        is_plan = getattr(self, "_plan_enabled", False)
-        is_bypass = getattr(oc, "get_bypass_safeguards", lambda: False)()
-
-        if not is_plan and not is_bypass:
-            # Normal → Plan
+        """Switch between Normal and Plan (Ctrl+P). Bypass is never one keypress away: it is turned
+        on only by /bypass or --bypass; Ctrl+P while it is on turns it off."""
+        if getattr(oc, "get_bypass_safeguards", lambda: False)():
+            oc.set_bypass_safeguards(False)
+            self._add_status("✓ Mode: Normal (bypass off; confirm before risky tools)", "success")
+        elif getattr(self, "_plan_enabled", False):
+            oc.run_tool("exit_plan_mode", {"plan": "", "question_to_clarify_with_user": ""})
+            self._plan_enabled = False
+            self._add_status("✓ Mode: Normal (confirm before risky tools)", "success")
+        else:
             oc.run_tool("enter_plan_mode", {"reason": "User entered plan mode"})
             self._plan_enabled = True
             self._add_status("✓ Mode: Plan (read-only exploration)", "success")
-        elif is_plan:
-            # Plan → Bypass
-            oc.run_tool("exit_plan_mode", {"plan": "", "question_to_clarify_with_user": ""})
-            self._plan_enabled = False
-            oc.set_bypass_safeguards(True)
-            self._add_status("✓ Mode: Bypass (auto-approve all tools)", "warning")
-        else:
-            # Bypass → Normal
-            oc.set_bypass_safeguards(False)
-            self._add_status("✓ Mode: Normal (confirm before risky tools)", "success")
         self._refresh_header()
 
     def action_toggle_plan_mode(self) -> None:

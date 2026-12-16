@@ -7,6 +7,7 @@ in-container marker, the launcher voucher, and the gateway all refer to the same
 """
 from __future__ import annotations
 
+import re
 import json
 import os
 from pathlib import Path
@@ -113,8 +114,10 @@ def validate(profile: dict) -> list[str]:
     except (TypeError, ValueError):
         errors.append("limits.pids: must be an integer")
     for name in profile.get("secrets", {}).get("inject", []):
-        if not str(name).replace("_", "").isalnum() or str(name)[0].isdigit():
-            errors.append(f"secrets.inject: bad env/secret name {name!r}")
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", str(name)):
+            errors.append(f"secrets.inject: {name!r} cannot be an environment variable name "
+                          "(ASCII letters, digits and _, not starting with a digit); store the "
+                          "secret under such a name to inject it")
     return errors
 
 

@@ -15,6 +15,25 @@ import time
 from wolfgang import app
 
 
+
+def _apply_reasoning(payload: dict, cm: dict) -> None:
+    """A reasoning model (`reasoning = true` on its entry: OpenAI's o-series and GPT-5, gpt-oss)
+    takes `max_completion_tokens` instead of `max_tokens`, only its default temperature, and a
+    `reasoning_effort`: the entry's own, else `/think effort` ([harness] thinking_effort)."""
+    effort = cm.get("reasoning_effort")
+    if not cm.get("reasoning") and not effort:
+        return
+    payload["max_completion_tokens"] = payload.pop("max_tokens")
+    if cm.get("temperature") is None:
+        payload.pop("temperature", None)
+    if not effort:
+        try:
+            effort = app.get_harness_setting("thinking_effort")
+        except Exception:
+            effort = None
+    if str(effort or "").lower() in ("minimal", "low", "medium", "high"):
+        payload["reasoning_effort"] = str(effort).lower()
+
 def call_openai_compatible(messages, system_prompt, stream_callback=None, cancel_flag=None, render_queue=None):
     """Call a self-deployed model via an OpenAI-compatible API."""
     if not app.requests:
@@ -188,6 +207,7 @@ def call_openai_compatible(messages, system_prompt, stream_callback=None, cancel
         "temperature": _num(cm.get("temperature"), 0.7) if cm.get("temperature") is not None else 0.7,
         "stream": True,
     }
+    _apply_reasoning(payload, cm)
     for opt in ("top_p",):
         if cm.get(opt) is not None:
             payload[opt] = _num(cm.get(opt), 1.0)
@@ -244,7 +264,7 @@ def call_openai_compatible(messages, system_prompt, stream_callback=None, cancel
             channel_min=int(cm.get("malgra_channel_min") or 2),       # 2 unless set: no version 1 handshake; 3 = HPKE only
             accept_hosted=cm.get("accept_guard_hosted") is True,
             require_receipt=_malgra_mod.requires_receipt(cm),     # no verified receipt: the answer is refused
-            audit_passes=_malgra_mod.cached_audit_passes(cm),
+            audit_passes=_malgra_mod.audit_passes_for(cm),
         )
 
     # Plaintext malgra (the normal hosted case: HTTPS through a reverse proxy) — read the

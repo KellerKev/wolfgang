@@ -48,6 +48,16 @@ wolfgang --help                     # the options and subcommands
 
 The package is called `wolfgang-agent`; the command is `wolfgang`.
 
+**Or in one step.** The setup script installs Wolfgang when it is missing and adds a provider's
+recommended models, with the key in the encrypted store:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/KellerKev/wolfgang/main/scripts/setup.sh
+sh setup.sh ollama            # local Ollama on this machine
+sh setup.sh ollama-cloud      # Ollama's hosted models (asks for your Ollama key)
+sh setup.sh openai            # any other preset works the same way
+```
+
 ### Pick your models
 
 Three equally supported ways; you can mix them, and switch any time with `/m` inside Wolfgang.
@@ -61,6 +71,7 @@ wolfgang provider add openai          # OPENAI_API_KEY
 wolfgang provider add anthropic       # ANTHROPIC_API_KEY
 wolfgang provider add gemini          # GEMINI_API_KEY
 wolfgang provider add mistral         # MISTRAL_API_KEY (also: groq, openrouter, huggingface, scaleway, nebius)
+wolfgang provider add ollama-cloud --recommended   # OLLAMA_API_KEY: Ollama's most popular hosted models
 wolfgang provider add openai <model>  # name a model id to choose it
 ```
 

@@ -30,6 +30,7 @@ def _cmd_provider(args, ctx):
         entry_name = None
         endpoint = None
         yes = False
+        recommended = False
         gateway_opts = {}
         flags = {"--keys-url": "keys_url", "--agent-id": "agent_id", "--agent-key": "agent_key",
                  "--jwt-alg": "jwt_alg"}
@@ -43,30 +44,34 @@ def _cmd_provider(args, ctx):
                 entry_name = rest[i + 1]; i += 2
             elif tok in ("--yes", "-y"):
                 yes = True; i += 1
+            elif tok == "--recommended":
+                recommended = True; i += 1
             elif tok.startswith("http://") or tok.startswith("https://"):
                 endpoint = tok; i += 1
             elif model is None:
                 model = tok; i += 1
             else:
                 i += 1
-        onboard.add_provider(name, ctx, model=model, entry_name=entry_name,
-                             yes=yes, endpoint=endpoint, **gateway_opts)
-        return
+        if recommended:
+            gateway_opts["recommended"] = True
+        return onboard.add_provider(name, ctx, model=model, entry_name=entry_name,
+                                    yes=yes, endpoint=endpoint, **gateway_opts)
 
     if sub in ("rm", "remove") and len(parts) >= 2:
         onboard.remove_provider(parts[1], ctx)
         return
 
     ctx.status("usage: /provider [list [--offline] | add <name> [model] [url] [--name N] [--yes] "
-               "| rm <name>]  — names: openrouter, mistral, scaleway, nebius, huggingface, "
-               "ollama, lmstudio, vllm, llamacpp, mlx, oaa-gateway <url> [--keys-url URL] "
+               "[--recommended] | rm <name>]  — hosted: openai, anthropic, gemini, groq, "
+               "ollama-cloud, openrouter, huggingface, mistral, scaleway, nebius; local: ollama, "
+               "lmstudio, vllm, llamacpp, mlx; oaa-gateway <url> [--keys-url URL] "
                "[--agent-id ID --agent-key FILE]", "")
 
 
 def _help_section() -> str:
-    return ("/provider — provider presets: list, add <name> (openrouter/mistral/scaleway/nebius/"
-            "huggingface/ollama/lmstudio/vllm/llamacpp/mlx, oaa-gateway <url>), rm <name>; keys go to the "
-            "encrypted store")
+    return ("/provider — provider presets: list, add <name> (openai/anthropic/gemini/groq/"
+            "ollama-cloud/openrouter/huggingface/mistral/scaleway/nebius, local ollama/lmstudio/vllm/"
+            "llamacpp/mlx, oaa-gateway <url>), rm <name>; keys go to the encrypted store")
 
 
 def register(host=None) -> None:

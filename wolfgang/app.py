@@ -261,6 +261,7 @@ from wolfgang.core.permissions import (
     make_bash_permission_key,
     make_file_read_dir_key,
     make_file_write_dir_key,
+    is_path_under,
     make_web_access_key,
     persist_permission_decision,
 )
@@ -2704,12 +2705,21 @@ def edit_file(args):
         return f"error: {e}"
 
 
+def _glob_pattern(args) -> str:
+    """The pattern a glob call searches: an absolute (or ~) pattern stands alone, a relative one
+    is taken inside `path` (default: the project folder)."""
+    pat = os.path.expanduser(str(args.get("pattern") or ""))
+    if os.path.isabs(pat):
+        return pat
+    return os.path.join(os.path.expanduser(str(args.get("path") or ".")), pat)
+
+
 def glob_files(args):
     """Find files matching pattern"""
     _blk = _sensitive_target(args.get("path", "."))
     if _blk:
         return f"error: refusing to list sensitive path ({_blk})"
-    pattern = (args.get("path", ".") + "/" + args["pattern"]).replace("//", "/")
+    pattern = _glob_pattern(args)
     try:
         files = globlib.glob(pattern, recursive=True)
         files = [f for f in files if os.path.isfile(f) and not _sensitive_target(f)]
@@ -3000,15 +3010,9 @@ def exit_plan_mode(args):
         approved = bool(res.get("approved"))
         if approved:
             _plan_mode_active = False
-            background = bool(res.get("background"))
             comment = str(res.get("comment") or "").strip()
-            if background or comment:
-                extras = []
-                if background:
-                    extras.append("background=true")
-                if comment:
-                    extras.append(f"comment={comment}")
-                return "Plan approved. Proceeding with implementation.\n" + " ".join(extras)
+            if comment:
+                return f"Plan approved. Proceeding with implementation.\nThe user adds: {comment}"
             return "Plan approved. Proceeding with implementation."
 
         feedback = str(res.get("feedback") or "").strip()
@@ -3643,16 +3647,8 @@ TOOLS = {
         {"query": "string", "allowed_domains": "array?"},
         web_search_local,
     ),
-    "task_step_add": (
-        "Add a step to an existing task.",
-        {"task_id": "string", "text": "string"},
-        lambda **kwargs: task_step_add(kwargs.get("task_id", ""), kwargs.get("text", "")),
-    ),
-    "task_step_done": (
-        "Mark a task step as done.",
-        {"task_id": "string", "step_id": "string"},
-        lambda **kwargs: task_step_done(kwargs.get("task_id", ""), kwargs.get("step_id", "")),
-    ),
+    # task_step_add / task_step_done are not offered to the model: no model-facing tool creates a
+    # task, so they could only fail. They stay routed by name for callers that have task ids.
     "memory_write": (
         "Save a note to durable memory for future sessions. Use when you learn something worth remembering: project patterns, user preferences, debugging insights, build commands, gotchas. Set scope=project for notes specific to the current workspace.",
         {"text": "string", "scope": "string?"},
@@ -3980,6 +3976,25 @@ def _persist_grant(key_obj):
         pass
 
 
+def _search_root(tool_name, args) -> str | None:
+    """The folder a glob, grep or ls call looks into (absolute, symlinks resolved), or None for a
+    glob pattern that climbs out with '..' after a wildcard, whose reach cannot be told."""
+    base = str(args.get("path") or ".")
+    if tool_name == "glob":
+        parts = _glob_pattern(args).split("/")
+        fixed = []
+        for i, part in enumerate(parts):
+            if any(c in part for c in "*?["):
+                if ".." in parts[i:]:
+                    return None
+                break
+            fixed.append(part)
+        else:
+            fixed = fixed[:-1]          # no wildcard: the last part names a file
+        base = "/".join(fixed) or ("/" if parts and parts[0] == "" else ".")
+    return str(Path(base).expanduser().resolve())
+
+
 def _permission_gate(local_name, args):
     """Provider-style permission / approval gate. Returns an error string to block
     the tool, or None to allow it (caching any granted decisions as a side
@@ -4072,6 +4087,30 @@ def _permission_gate(local_name, args):
                 pass  # this file only, this time
             else:
                 return "error: user denied"
+
+    if store is not None and local_name in ("glob", "grep", "ls"):
+        # Listing and searching show file names and (grep) file contents, so outside the project
+        # folder they need the same folder read permission as `read`; inside it they stay free.
+        root = _search_root(local_name, args)
+        if root is None:
+            return ("error: a glob pattern may not climb out with '..' after a wildcard; "
+                    "pass the folder as path instead")
+        if not is_path_under(Path(root), Path.cwd()):
+            dec = store.match_dir_grant(key_type="file_read_dir", path=root)
+            if dec is not None:
+                if dec.result == "denied":
+                    return "error: user denied"
+            else:
+                key_obj = (make_file_read_dir_key(root) if make_file_read_dir_key is not None
+                           else {"type": "file_read_dir", "directory": root})
+                decision = _maybe_approve([key_obj])
+                if decision in ("allow_always", "allow_session_base", "allow_session_invocation"):
+                    store.session_grant(key_obj)
+                    _persist_grant(key_obj)
+                elif decision == "allow_session":
+                    store.session_grant(key_obj)
+                elif decision not in ("allow_once", "granted"):
+                    return "error: user denied"
 
     if store is not None and local_name.startswith(("mcp__", "smcp__")):
         # External MCP/SMCP tools talk to remote services; gate them like any other

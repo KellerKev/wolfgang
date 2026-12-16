@@ -66,6 +66,15 @@ def _save_all(state: dict[str, Any]) -> None:
 _TODO_STATES = ("pending", "in_progress", "done")
 
 
+def _project_key() -> str:
+    """Todos belong to the project folder Wolfgang works in (its current directory)."""
+    import os
+    try:
+        return os.path.realpath(os.getcwd())
+    except OSError:
+        return ""
+
+
 def todo_write(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Replace the whole todo list. Each item:
     {content, status: pending|in_progress|done, activeForm?}. Returns the
@@ -91,15 +100,23 @@ def todo_write(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         })
     with _LOCK:
         state = _load_all()
-        state["todos"] = norm
+        state.pop("todos", None)        # the single list of 0.1.x, shared by every project
+        by_project = state.get("todos_by_project")
+        if not isinstance(by_project, dict):
+            by_project = state["todos_by_project"] = {}
+        if norm:
+            by_project[_project_key()] = norm
+        else:
+            by_project.pop(_project_key(), None)
         _save_all(state)
     return norm
 
 
 def todo_list() -> list[dict[str, Any]]:
-    """Return the current todo list."""
+    """Return the current project's todo list."""
     with _LOCK:
-        todos = _load_all().get("todos")
+        by_project = _load_all().get("todos_by_project")
+    todos = by_project.get(_project_key()) if isinstance(by_project, dict) else None
     return todos if isinstance(todos, list) else []
 
 

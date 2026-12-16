@@ -201,6 +201,8 @@ def _write_entries(preset_id: str, cat: dict, picks: list[dict], *, with_key: bo
         for k in ("temperature", "max_tokens"):
             if (cat.get("defaults") or {}).get(k) is not None:
                 extra[k] = cat["defaults"][k]
+        if cat.get("reasoning") and re.search(cat["reasoning"], mid):
+            extra["reasoning"] = True
         if with_key:
             extra["api_key"] = _secret_ref(cat)
         if cat.get("extra_headers"):
@@ -355,7 +357,11 @@ def _current_model_usable() -> bool:
 
 
 def add_provider(name: str, ctx, *, model: str | None = None, entry_name: str | None = None,
-                 yes: bool = False, endpoint: str | None = None, **gateway_opts) -> None:
+                 yes: bool = False, endpoint: str | None = None, recommended: bool = False,
+                 **gateway_opts) -> list[str]:
+    """Add a provider's model(s). `recommended`: every recommended model of a hosted preset that
+    the provider lists now (all of them when it cannot be listed), instead of one. Returns the
+    names of the entries written (empty when nothing was added)."""
     cat = catalog.get(name)
     if cat is not None and cat["kind"] == "gateway":
         names = add_gateway(endpoint or "", ctx, model=model, entry_name=entry_name, yes=yes,
@@ -374,24 +380,30 @@ def add_provider(name: str, ctx, *, model: str | None = None, entry_name: str | 
                 pass
         elif names and getattr(ctx, "tui_active", False):
             ctx.status(f"switch with: /m {names[0]}", "")
-        return
+        return names or []
     preset_id = catalog.canonical_name(name)
     if cat is None:
         valid = ", ".join(sorted(catalog.CATALOG))
         ctx.status(f"unknown provider '{name}' — available: {valid}", "error")
-        return
+        return []
 
     if cat["kind"] == "hosted":
         if not _resolve_key(cat, ctx):
-            return
+            return []
         if model:
             rec = {r["model_id"]: r for r in (cat.get("recommended") or [])}
             picks = [dict(rec.get(model, {"model_id": model}))]
+        elif recommended and cat.get("recommended"):
+            listed = _list_hosted_models(dict(cat, _id=preset_id), ctx)
+            picks = [dict(r) for r in cat["recommended"] if not listed or r["model_id"] in listed]
+            skipped = [r["model_id"] for r in cat["recommended"] if listed and r["model_id"] not in listed]
+            if skipped:
+                ctx.status(f"not offered by {cat['display']} any more, skipped: {', '.join(skipped)}", "")
         else:
             picks = _pick_model(cat, _list_hosted_models(dict(cat, _id=preset_id), ctx), ctx, yes=yes)
         if not picks:
             ctx.status("no model chosen — nothing added", "warning")
-            return
+            return []
         names = _write_entries(preset_id, cat, picks, with_key=True,
                                entry_name=entry_name, endpoint=endpoint)
     else:  # local runtime
@@ -400,12 +412,12 @@ def add_provider(name: str, ctx, *, model: str | None = None, entry_name: str | 
                          probe=cat["probe"] if not endpoint else base.rstrip("/") + "/models")
         if not _probe_local(probe_cat):
             ctx.status(cat["hints"]["unreachable"], "warning")
-            return
+            return []
         available = _list_local_models(probe_cat, preset_id)
         picks = [{"model_id": model}] if model else _pick_model(cat, available, ctx, yes=yes)
         if not picks:
             ctx.status("no models found on the server — load/pull one and retry", "warning")
-            return
+            return []
         # A local runtime on another machine (a GPU box on the LAN) is still a keyless local
         # server: `backend = "local"` keeps it on the no-auth local transport, where "openai"
         # would ask for an API key it does not have.
@@ -443,6 +455,7 @@ def add_provider(name: str, ctx, *, model: str | None = None, entry_name: str | 
             ctx.refresh_header()
         except Exception:
             pass
+    return names
 
 
 def _configured_presets() -> dict:

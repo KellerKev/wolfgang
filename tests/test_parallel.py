@@ -1,7 +1,8 @@
 """Parallel read-only tool execution."""
 
 
-def test_parallel_returns_correct_results(app_mod, tmp_path):
+def test_parallel_returns_correct_results(app_mod, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)          # inside the project: no approval needed
     (tmp_path / "a.py").write_text("alpha\n")
     (tmp_path / "b.py").write_text("beta\n")
     tus = [

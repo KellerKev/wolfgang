@@ -341,9 +341,9 @@ A gateway on OAA 1.1 (spec 14 §1) also signs how many ledger records it holds f
 - A refusal counted with no record is the gateway's signed word that it did not record the request.
   Wolfgang logs a warning and, with `malgra_require_receipt`, adds the problem to the refusal.
 - An allowed request counted with none is flagged only when Wolfgang holds the gateway's verified
-  statement that it records every allowed request (`audit.passes`). Wolfgang fetches that
-  statement only when triage is on (`[guardian] triage = true`). With `malgra_require_receipt`,
-  such an answer is refused.
+  statement that it records every allowed request (`audit.passes`). Wolfgang asks the gateway
+  for that statement (`GET /v1/governance`) by itself and keeps it ten minutes. With
+  `malgra_require_receipt`, such an answer is refused.
 - A receipt without `records`, from an OAA 1.0 gateway, is accepted as before.
 
 `/receipts audit` reports how many kept receipts the ledger backs with exactly the records they

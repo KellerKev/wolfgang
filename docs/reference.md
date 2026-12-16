@@ -42,7 +42,8 @@ wolfgang [options]
 | Command | Meaning |
 |---|---|
 | `wolfgang provider list [--offline] [--json]` | The presets, grouped; `--offline` skips probing local ports, `--json` prints the catalogue as JSON |
-| `wolfgang provider add <preset> [model] [URL] [--name N] [--key-stdin]` | Add a hosted provider or local runtime; a model id chooses the model, a URL replaces the default endpoint, `--name` names the entry, `--key-stdin` reads the API key from standard input |
+| `wolfgang provider add <preset> [model] [URL] [--name N] [--recommended] [--key-stdin]` | Add a hosted provider or local runtime; a model id chooses the model, a URL replaces the default endpoint, `--name` names the entry, `--recommended` adds every recommended model the provider offers, `--key-stdin` reads the API key from standard input. Exits with 1 when nothing was added |
+| `wolfgang provider show <preset>` | One preset as `key=value` lines: name, kind, endpoint, key variable, key URL, recommended models |
 | `wolfgang provider add oaa-gateway <URL> [model] [--keys-url URL] [--agent-id ID --agent-key FILE] [--jwt-alg ALG] [--key-stdin]` | Add an OAA gateway with its instance key pinned ([gateway.md](gateway.md)) |
 | `wolfgang provider rm <preset>` (also `remove`) | Remove the preset's models; the API key stays in the store |
 
@@ -143,7 +144,7 @@ See [model roles](getting-started.md#model-roles-and-orchestrator-roles-orchestr
 | `/wizard` | `/w` | Run the question wizard | TUI |
 | `/undo` | `/u` | Revert the agent's last file change (repeatable) | both |
 | `/think on\|off\|show\|hide` | | Show or suppress the model's reasoning; `show` prints it in full, `hide` a one-line summary | both |
-| `/think effort low\|medium\|high` | | Store `[harness] thinking_effort` (only provider plugins that support it read it) | REPL |
+| `/think effort low\|medium\|high` | | Set `[harness] thinking_effort`: the `reasoning_effort` sent to models marked `reasoning = true` (and read by provider plugins that support it) | REPL |
 
 Details: [the agent harness](harness.md).
 
@@ -256,15 +257,11 @@ ordinary hosted APIs do not need them.
 | Tab | Accept the highlighted slash command |
 | Esc | Close a panel, or stop the running answer |
 | Ctrl+T | Pick the model |
-| Ctrl+P | Cycle mode: Normal → Plan → **Bypass** → Normal |
+| Ctrl+P | Switch between Normal and Plan; while bypass is on, turn it off |
 | Ctrl+L | Clear the conversation (also ends a private session) |
 | Ctrl+V | Attach the image on the clipboard |
 | Ctrl+Alt+C | Copy the selected text or message |
 | Ctrl+D | Quit |
-
-> **Ctrl+P can switch approvals off.** From Plan mode, one more Ctrl+P enters Bypass mode, where
-> every tool action is approved automatically. The header shows `[BYPASS]`; press Ctrl+P again
-> or type `/safeguards` to return to Normal.
 
 **Plain REPL**: Tab completes slash commands; Up/Down recall earlier input; Ctrl+C stops the
 running answer and asks what to do instead; Ctrl+L clears the screen; Ctrl+D quits.
@@ -325,7 +322,7 @@ turns). Any other name can be used with `/role run` and in `[guardian]` routing.
 | `compaction_enabled` | `true` | Summarise old turns when the history grows |
 | `compaction_threshold_chars` | `400000` | History size that triggers it (a model's `context_window` takes precedence) |
 | `orchestrator` | `false` | Orchestrator mode (`/orchestrate`) |
-| `thinking_effort` | `"medium"` | `low`, `medium`, `high`; read only by provider plugins that support it |
+| `thinking_effort` | `"medium"` | `low`, `medium`, `high`: the `reasoning_effort` sent to models with `reasoning = true` (a model's own `reasoning_effort` wins) |
 | `shell_env_drop` | `[]` | Further environment variables shell commands must not see |
 | `shell_env_keep` | `[]` | Variables to pass on although the configuration reads a secret from them |
 | `bypass` | `false` | Legacy: a stored `true` is cleared at start, with a warning; bypass is per session |
@@ -482,7 +479,7 @@ described in [gateway.md](gateway.md).
 | `code_index/` | Code indexes, one per project |
 | `sandboxes/`, `sandbox-state/`, `sandbox_launcher.key` | Sandbox profiles, run state and the launcher's signing key |
 | `history`, `tui_prompt_history.jsonl` | Input history of the REPL and the terminal UI |
-| `tasks.json` | The task list |
+| `tasks.json` | The todo list of each project folder, and tasks |
 | `update-check.json` | The last update check |
 | `wolfgang.log` | The log (see `WOLFGANG_LOG`) |
 
@@ -502,7 +499,7 @@ The model works through these tools; mutating ones ask for approval first. Detai
 |---|---|
 | `read`, `glob`, `grep`, `ls` | Reading and finding files |
 | `write`, `edit`, `bash` | Changing files and running commands |
-| `enter_plan_mode`, `exit_plan_mode`, `ask_user_question`, `todo_write`, `task_step_add`, `task_step_done` | Planning, asking, tracking work |
+| `enter_plan_mode`, `exit_plan_mode`, `ask_user_question`, `todo_write` | Planning, asking, tracking work |
 | `web_search` | Searching the web |
 | `subagent`, `skill` | Delegating to a sub-agent; loading or running a skill |
 | `memory_write`, `recall`, `forget`, `memory_reflect`, `memory_prune`, `memory_consolidate` | Memory |

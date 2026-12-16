@@ -428,6 +428,20 @@ def cached_audit_passes(cm: dict) -> Optional[bool]:
     return passes if isinstance(passes, bool) else None
 
 
+def audit_passes_for(cm: dict) -> Optional[bool]:
+    """`audit.passes` for this gateway model, asking the gateway for its signed governance statement
+    when none is held (kept ten minutes), so a receipt counting no record for an allowed request is
+    caught whether or not triage is on. None when the gateway gives no verified statement."""
+    held = cached_audit_passes(cm)
+    if held is not None:
+        return held
+    try:
+        governance_statement(cm)
+    except Exception as e:  # pragma: no cover - defensive
+        log.info("malgra: governance statement not fetched (%s)", e)
+    return cached_audit_passes(cm)
+
+
 def governance_statement(cm: dict) -> Optional[dict]:
     """The gateway's own statement of the governance that applies to this model's credential:
     `GET /v1/governance`, signed with the instance key (OAA specs/02 §5).
@@ -837,7 +851,7 @@ def response_recorder(cm: dict, request: Optional[dict] = None) -> Callable:
                                     pinned_instance=pinned, host=host,
                                     base=str(cm.get("endpoint") or "").rstrip("/"),
                                     request=request, accept_hosted=_accepts_hosted(cm),
-                                    require_receipt=required, audit_passes=cached_audit_passes(cm))
+                                    require_receipt=required, audit_passes=audit_passes_for(cm))
         except ReceiptRefused:
             _close(response)
             raise
@@ -850,7 +864,7 @@ def response_recorder(cm: dict, request: Optional[dict] = None) -> Callable:
         problem = check_refusal(getattr(response, "headers", {}) or {},
                                 getattr(response, "status_code", 0) or 0, pinned_instance=pinned,
                                 host=host, base=str(cm.get("endpoint") or "").rstrip("/"),
-                                request=request, audit_passes=cached_audit_passes(cm))
+                                request=request, audit_passes=audit_passes_for(cm))
         return problem if (problem and required) else None
 
     _hook.refusal = _refusal

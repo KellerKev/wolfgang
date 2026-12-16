@@ -199,7 +199,7 @@ memory = "4g"
 | `filesystem.workdir` | `"/work"` | Where the project is mounted inside, and the working directory. |
 | `tools.disabled` | `[]` | Tools hidden from the model and refused if called anyway. |
 | `tools.force_bypass_off` | `true` | `/bypass` and `--yolo` are refused inside the sandbox. |
-| `secrets.inject` | `[]` | Secret names handed to the container as environment variables of the same name. |
+| `secrets.inject` | `[]` | Secret names handed to the container as environment variables of the same name. Because they become variable names, only ASCII letters, digits and `_` (not starting with a digit); `${secret:NAME}` in config also allows `.` and `-`. |
 | `limits.memory` | `"4g"` | Memory limit. |
 | `limits.cpus` | `2.0` | CPU limit. |
 | `limits.pids` | `512` | Process limit. |

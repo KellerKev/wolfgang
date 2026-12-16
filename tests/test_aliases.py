@@ -15,7 +15,8 @@ def test_edit_accepts_old_str_new_str(app_allow, tmp_path):
     assert f.read_text() == "bar\n"
 
 
-def test_grep_accepts_regex_and_dir(app_mod, tmp_path):
+def test_grep_accepts_regex_and_dir(app_mod, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)          # inside the project: no approval needed
     (tmp_path / "c.txt").write_text("needle here\n")
     out = app_mod.run_tool("grep", {"regex": "needle", "dir": str(tmp_path)})
     assert "needle" in out

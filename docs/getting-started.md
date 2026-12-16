@@ -40,6 +40,32 @@ pixi install
 pixi run start                      # the terminal UI; `pixi run cli` for the plain REPL
 ```
 
+### The setup script
+
+`scripts/setup.sh` does the install and the provider setup in one go, on Linux and macOS:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/KellerKev/wolfgang/main/scripts/setup.sh
+sh setup.sh ollama                  # local Ollama: adds a pulled model (offers to pull gpt-oss:20b)
+sh setup.sh ollama-cloud            # Ollama's hosted models: asks for the key, adds the recommended ones
+sh setup.sh anthropic --model claude-sonnet-5-5   # any preset; one named model
+```
+
+What it does:
+
+1. Installs Wolfgang with uv (or pipx) when the `wolfgang` command is missing. Without either,
+   it offers to install uv first. `--no-install` stops instead.
+2. Takes the API key from the provider's environment variable (`OLLAMA_API_KEY`, …), or asks for
+   it without showing it. `--key KEY`, or the key as second argument (`sh setup.sh ollama <key>`
+   chooses Ollama Cloud), works too, but stays in your shell history.
+3. On first use, asks how to protect the encrypted key store: a key file only you can read
+   (Wolfgang then starts without asking) or a passphrase (asked at every start). `--yes` takes the
+   key file and asks nothing else.
+4. Adds the provider's recommended models (`wolfgang provider add <preset> --recommended`) and
+   selects the first one.
+
+Read a downloaded script before running it.
+
 ## Start Wolfgang on a project
 
 Wolfgang works in the directory it is started from:
@@ -83,6 +109,8 @@ A **preset** adds a provider in one step: it lists the provider's chat models li
 wolfgang provider list                     # every preset, grouped
 wolfgang provider add openai               # adds a chat model from the provider's list
 wolfgang provider add anthropic <model>    # name a model id to choose it
+wolfgang provider add ollama-cloud --recommended   # every recommended model at once
+wolfgang provider show openai              # one preset: endpoint, key variable, recommended models
 wolfgang provider rm openai                # remove the preset's models (the key is kept)
 ```
 
@@ -95,6 +123,7 @@ Inside Wolfgang the same commands start with a slash: `/provider list`, `/provid
 | `anthropic` | Anthropic | `ANTHROPIC_API_KEY` | Hosted |
 | `gemini` | Google Gemini (OpenAI-compatible endpoint) | `GEMINI_API_KEY` | Hosted |
 | `groq` | Groq | `GROQ_API_KEY` | Hosted |
+| `ollama-cloud` | Ollama Cloud (Ollama's hosted open-weight models) | `OLLAMA_API_KEY` | Hosted |
 | `openrouter` | OpenRouter (one key, many models) | `OPENROUTER_API_KEY` | Hosted |
 | `huggingface` | Hugging Face Inference Providers | `HF_TOKEN` | Hosted |
 | `mistral` | Mistral La Plateforme (France) | `MISTRAL_API_KEY` | EU-hosted |
@@ -255,6 +284,8 @@ an existing `config.toml`.
 | `api_key` | The key, always as `${secret:NAME}` |
 | `context_window` | The model's context window in tokens; sizes history compaction |
 | `temperature`, `max_tokens` | Generation settings (defaults 0.7 and 8192) |
+| `reasoning` | `true` for a reasoning model (OpenAI's o-series and GPT-5, gpt-oss): it gets `max_completion_tokens`, its default temperature and `reasoning_effort` from `/think effort`. The OpenAI and Groq presets set it |
+| `reasoning_effort` | `low`, `medium` or `high` for this model, instead of `/think effort` |
 | `tools` | `false` switches tool calling off for a model that cannot do it |
 | `extra_headers` | Extra request headers, e.g. `{ X-Title = "Wolfgang" }` |
 | `private` | `true` lets triage send private turns to this model; `false` never ([Guardian](guardian.md)) |

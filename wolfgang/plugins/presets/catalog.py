@@ -70,6 +70,8 @@ CATALOG = {
         "models_auth_required": True,
         "recommended": [],
         "prefer": r"^(?:gpt-|o\d)",
+        # reasoning models: max_completion_tokens, default temperature only, reasoning_effort
+        "reasoning": r"^(?:o\d|gpt-5)",
         "exclude": (r"(?:^|[-_/.])(?:tts|whisper|dall-e|davinci|babbage|embedding|moderation|"
                     r"realtime|audio|transcribe|image|search|sora|computer-use|instruct)(?:$|[-_/.])"),
         "residency": None,
@@ -128,8 +130,31 @@ CATALOG = {
             {"model_id": "openai/gpt-oss-120b", "context_window": 131072},
         ],
         "exclude": r"whisper|guard|tts|playai|distil",
+        "reasoning": r"^openai/gpt-oss",
         "residency": None,
         "notes": "Fast inference of open-weight models.",
+        "tools": True,
+    },
+    "ollama-cloud": {
+        "display": "Ollama Cloud",
+        "kind": "hosted",
+        "endpoint": "https://ollama.com/v1",
+        "backend": "openai",
+        "key_env": "OLLAMA_API_KEY",
+        "secret_name": "OLLAMA_API_KEY",
+        "key_url": "https://ollama.com/settings/keys",
+        "models_auth_required": True,
+        # The most pulled of Ollama's cloud models that call tools (ollama.com/search?c=cloud,
+        # December 2026); a model no longer listed is skipped.
+        "recommended": [
+            {"model_id": "deepseek-v4.1-flash", "context_window": 1048576},
+            {"model_id": "glm-5.3", "context_window": 1048576},
+            {"model_id": "kimi-k3.1-pro", "context_window": 1048576},
+            {"model_id": "gpt-oss:120b", "context_window": 131072},
+        ],
+        "reasoning": r"^gpt-oss",
+        "residency": None,
+        "notes": "Open-weight models run by Ollama, with an Ollama account key.",
         "tools": True,
     },
 

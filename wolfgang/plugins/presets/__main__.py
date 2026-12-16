@@ -1,12 +1,15 @@
 """wolfgang provider: set up a model provider in one step (the same as /provider inside Wolfgang).
 
     wolfgang provider list [--offline] [--json]
-    wolfgang provider add <hosted> [model] [--name N] [--key-stdin]
-        hosted: openai, anthropic, gemini, groq, mistral, scaleway, nebius, openrouter, huggingface
+    wolfgang provider add <hosted> [model] [--name N] [--recommended] [--key-stdin]
+        hosted: openai, anthropic, gemini, groq, ollama-cloud, mistral, scaleway, nebius,
+                openrouter, huggingface
+        --recommended adds every recommended model the provider offers, instead of one
     wolfgang provider add <local> [model] [http://host:port/v1]
         local: ollama, lmstudio, vllm, llamacpp, mlx
     wolfgang provider add oaa-gateway https://gateway.example [model] [--keys-url URL]
         [--agent-id ID --agent-key FILE [--jwt-alg RS256]] [--key-stdin]
+    wolfgang provider show <name>     one preset as key=value lines (kind, endpoint, key_env, ...)
     wolfgang provider rm <name>
 
 API keys are never taken as command-line arguments (they would land in your shell history):
@@ -22,8 +25,11 @@ import sys
 
 class _StdoutCtx:
     tui_active = False
+    failed = False
 
     def status(self, msg, level=""):
+        if level == "error":
+            self.failed = True
         print(msg, file=sys.stderr if level == "error" else sys.stdout)
 
     def refresh_header(self):
@@ -49,6 +55,19 @@ def main(argv: list[str]) -> int:
             onboard.list_providers(ctx, offline="--offline" in rest)
         return 0
 
+    if cmd == "show" and rest:
+        cat = catalog.get(rest[0])
+        if cat is None:
+            print(f"unknown provider '{rest[0]}'", file=sys.stderr)
+            return 1
+        print(f"name={catalog.canonical_name(rest[0])}")
+        for field in ("display", "kind", "endpoint", "key_env", "key_url", "residency", "notes"):
+            if cat.get(field):
+                print(f"{field}={cat[field]}")
+        for r in cat.get("recommended") or []:
+            print(f"recommended={r['model_id']}")
+        return 0
+
     if cmd == "add" and rest:
         name = rest[0]
         if "--key-stdin" in rest:
@@ -70,8 +89,8 @@ def main(argv: list[str]) -> int:
             rest = [t for t in rest if t != "--key-stdin"]
         args = " ".join(["add"] + rest + ["--yes"])
         from . import _cmd_provider
-        _cmd_provider(args, ctx)
-        return 0
+        added = _cmd_provider(args, ctx)
+        return 0 if added and not ctx.failed else 1
 
     if cmd in ("rm", "remove") and len(rest) >= 1:
         onboard.remove_provider(rest[0], ctx)
