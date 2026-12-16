@@ -49,7 +49,9 @@ record of each one; its backend id is `malgra` (see [Working with an OAA gateway
 2. Plan mode blocks `bash`, `write`, `edit`, `lakesh_query`, MCP/SMCP tools and plugin-marked tools.
 3. Pre-tool hooks run: your `[[hooks.pre_tool]]` commands and Guardian's read-only check. They can
    deny or change a call, never approve it.
-4. The approval gate asks you, or uses a saved answer.
+4. The approval gate uses a saved answer, or asks you. In auto mode the question goes to the
+   auto-mode check first (`wolfgang/plugins/guardian/auto.py`): it allows the call, refuses it
+   back to the model, or hands it to you.
 5. The tool runs.
 6. `app.run_tool` then passes the result through the content guard, personal-data masking and the
    size cap, in that order, before the model sees it.
@@ -63,6 +65,7 @@ record of each one; its backend id is `malgra` (see [Working with an OAA gateway
 | `wolfgang/ui/tui.py` | Terminal UI: chat, its own copy of the agent loop, pickers, plan, question and approval dialogs, header (theme in `wolfgang/ui/styles/`). |
 | `wolfgang/prompts/system.md` | The system prompt template (`~/.wolfgang/system_prompt.md` overrides it). |
 | `wolfgang/core/registry.py` · `wolfgang/core/executor.py` | Tool registry; dispatch with the plan-mode, hook and permission gates. |
+| `wolfgang/core/filetext.py` | Text of files for `read` (PDFs page by page, binary files recognised); also the `grep` worker process. |
 | `wolfgang/core/permissions.py` | Saved approvals (`permissions.json`) and the rules for which grants are allowed. |
 | `wolfgang/core/context.py` | Context-window budget, history compaction, output caps. |
 | `wolfgang/core/plugin_host.py` | Plugin discovery and everything a plugin can register. |
@@ -77,7 +80,7 @@ record of each one; its backend id is `malgra` (see [Working with an OAA gateway
 | `wolfgang/plugins/presets/` | `/provider` presets: hosted, EU-hosted, local runtimes, OAA gateways. |
 | `wolfgang/plugins/malgra/` · `xaa/` | OAA gateway client: encrypted channel, attestations, receipts, the offline verifier; Cross-App Access tokens. |
 | `wolfgang/plugins/smcp_native/` · `smcp_transport/` | Built-in [SMCP](https://github.com/KellerKev/smcp) client and transport. |
-| `wolfgang/plugins/guardian/` | Personal-data masking, read-only mode, triage, prompt guard. |
+| `wolfgang/plugins/guardian/` | Personal-data masking, read-only mode, triage, prompt guard, auto mode's check. |
 | `wolfgang/plugins/content_guard/` | Scanning of tool output, tool definitions and memory; the local classifier. |
 | `wolfgang/plugins/zettel_memory/` · `code_rag/` | Graph memory (Zettelkasten memory); code search. |
 | `wolfgang/plugins/lakesh/` | Read-only SQL over lakehouses and databases. |

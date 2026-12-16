@@ -125,3 +125,40 @@ def test_utf16_text_still_reads(tmp_path, read):
     p = tmp_path / "notes.txt"
     p.write_text("hello utf16", encoding="utf-16")
     assert "binary file" not in read(p)
+
+
+# --- grep ------------------------------------------------------------------------------------
+
+def test_grep_finds_text_in_pdfs_with_page_and_read_line(tmp_path, app_mod, read):
+    (tmp_path / "a.pdf").write_bytes(_pdf([["intro"], ["the invoice total is 42"]]))
+    (tmp_path / "notes.txt").write_text("invoice draft\n")
+    out = app_mod.grep_files({"pattern": "invoice", "path": str(tmp_path)})
+    pdf_hit = next(h for h in out.splitlines() if h.startswith(str(tmp_path / "a.pdf")))
+    assert "[page 2] the invoice total is 42" in pdf_hit
+    line_no = int(pdf_hit.split(":")[1])
+    # the same line number `read` shows for that line
+    assert f"{line_no:4}| the invoice total is 42" in read(tmp_path / "a.pdf")
+    assert f"{tmp_path / 'notes.txt'}:1:invoice draft" in out
+
+
+def test_grep_a_single_file_and_skips_binaries(tmp_path, app_mod):
+    f = tmp_path / "one.txt"
+    f.write_text("alpha\nbeta\n")
+    assert app_mod.grep_files({"pattern": "beta", "path": str(f)}) == f"{f}:2:beta"
+    (tmp_path / "blob.bin").write_bytes(b"\x00\x01beta\x00")
+    out = app_mod.grep_files({"pattern": "beta", "path": str(tmp_path)})
+    assert "blob.bin" not in out
+
+
+def test_grep_pdf_alone(tmp_path, app_mod):
+    p = tmp_path / "manual.pdf"
+    p.write_bytes(_pdf([["Setup"], ["Press RESET for 5 seconds"]]))
+    out = app_mod.grep_files({"pattern": "reset", "path": str(p), "ignore_case": True})
+    assert out.endswith("[page 2] Press RESET for 5 seconds")
+
+
+def test_grep_stuck_pattern_still_aborts(tmp_path, app_mod, monkeypatch):
+    monkeypatch.setattr(app_mod, "_GREP_STALL_S", 0.5)
+    (tmp_path / "x.txt").write_text("a" * 40 + "b\n")
+    out = app_mod.grep_files({"pattern": "(a+)+$", "path": str(tmp_path)})
+    assert out.startswith("error: grep aborted")

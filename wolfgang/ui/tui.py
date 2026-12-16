@@ -678,6 +678,8 @@ SLASH_COMMANDS: list[tuple[str, str]] = [
     ("/memory show", "Print pinned memory content"),
     ("/model", "Pick model"),
     ("/plan", "Toggle plan mode"),
+    ("/auto", "Toggle auto mode (a check approves safe tool calls)"),
+    ("/mode <approve|auto|plan>", "Show or set the mode (Ctrl+P cycles)"),
     ("/wizard", "Run script wizard (ask_user_question)"),
     ("/bypass", "Bypass safeguards (auto-approve)"),
     ("/safeguards", "Enable safeguards (prompt approvals)"),
@@ -735,7 +737,7 @@ def slash_commands() -> list[tuple[str, str]]:
 
 def _keys_hint() -> str:
     conn = " · Ctrl+Y connection" if oc._provider_present() else ""
-    return f"Ctrl+P plan mode · Ctrl+T model{conn} · Ctrl+L clear · Ctrl+D quit"
+    return f"Ctrl+P mode · Ctrl+T model{conn} · Ctrl+L clear · Ctrl+D quit"
 
 
 def _format_slash_help() -> str:
@@ -1174,7 +1176,7 @@ class WolfgangApp(App):
         self._ask_result: dict[str, dict] = {}
         self._session_allow_base: set[str] = set()
         self._session_allow_invocation: set[str] = set()
-        self._plan_enabled = False
+        self._plan_enabled = bool(oc.get_plan_mode())   # [harness] start_mode = "plan"
 
 
     # --- Layout ---
@@ -1211,6 +1213,7 @@ class WolfgangApp(App):
         # Register approval handler so wolfgang.run_tool centrally gates tools.
         oc.set_approval_handler(self._approval_handler)
         oc.set_plan_ui_handler(self._plan_ui_handler)
+        oc.set_notice_handler(lambda text, level="": self._notice(text, level))
         # A persisted [harness] bypass no longer auto-engages (silently removing the
         # approval gate on startup is unsafe). Clear it and require an explicit /bypass.
         if oc.get_harness_setting("bypass"):
@@ -1302,6 +1305,8 @@ class WolfgangApp(App):
         tag = f" {oc.get_model_backend_tag(model)}" if oc.is_custom_model(model) else ""
         plan_tag = " · [PLAN MODE]" if getattr(self, "_plan_enabled", False) else ""
         bypass_tag = " · [BYPASS]" if getattr(oc, "get_bypass_safeguards", lambda: False)() else ""
+        if not plan_tag and not bypass_tag and oc.get_approval_mode() == "auto":
+            plan_tag = " · [AUTO]"
         orch_tag = ""
         try:
             if oc.get_harness_setting("orchestrator"):
@@ -1420,6 +1425,7 @@ class WolfgangApp(App):
             self._refresh_header()  # private-session badge may have changed
 
         if self._is_generating:
+            oc.note_user_message(text)
             # Option B: accept input while generation is running (images attach now).
             if self._pending_images:
                 self._pending_user_messages.append(
@@ -1436,6 +1442,7 @@ class WolfgangApp(App):
         else:
             content = expanded
         self._messages.append({"role": "user", "content": content})
+        oc.note_user_message(text)      # the user's own words (an @file stays a reference)
         self._start_generation()
 
     # --- Image attachments (multimodal) ---
@@ -1589,6 +1596,7 @@ class WolfgangApp(App):
             prompt = oc.init_project()
             self._add_to_messages(UserMessageWidget(prompt[:80] + "..."))
             self._messages.append({"role": "user", "content": prompt})
+            oc.note_user_message("/init: " + prompt)
             self._start_generation()
             return
 
@@ -1687,11 +1695,30 @@ class WolfgangApp(App):
                         )
                         self._add_to_messages(UserMessageWidget(prompt))
                         self._messages.append({"role": "user", "content": oc.harness_expand_input(prompt)})
+                        oc.note_user_message(prompt)
                         self._start_generation()
 
                 self.call_from_thread(_apply)
 
             threading.Thread(target=_wizard_thread, daemon=True).start()
+            return
+
+        if cmd_lower in ("/auto", "/auto on", "/auto off"):
+            off = cmd_lower == "/auto off" or (cmd_lower == "/auto" and oc.current_mode() == "auto")
+            self._switch_mode("approve" if off else "auto")
+            return
+
+        if cmd_lower == "/mode" or cmd_lower.startswith("/mode "):
+            parts = cmd_lower.split()
+            if len(parts) == 1:
+                m = oc.current_mode()
+                self._add_status(f"Mode: {m.capitalize()} — {oc.MODE_HELP[m]}. "
+                                 f"/mode approve · /mode auto · /mode plan · Ctrl+P cycles", "")
+                return
+            if parts[1] not in oc.MODES:
+                self._add_status(f"✗ unknown mode '{parts[1]}': approve, auto or plan", "warning")
+                return
+            self._switch_mode(parts[1])
             return
 
         if cmd_lower in ("/bypass", "/by") or cmd_lower.startswith("/bypass "):
@@ -2451,6 +2478,9 @@ class WolfgangApp(App):
             arg_str = ", ".join(f"{k}={v}" for k, v in shown.items())
             detail = f"Allow the agent to run **{tool_name}**" + (f" with {arg_str}?" if arg_str else "?")
 
+        note = oc.approval_note()
+        if note:
+            detail = f"**{note}**\n\n{detail}"
         overlay = ApprovalOverlay(title, detail, request_id, options=options)
         self.call_from_thread(self._show_overlay, overlay)
 
@@ -2709,20 +2739,42 @@ class WolfgangApp(App):
     # --- Actions ---
 
     def action_cycle_mode(self) -> None:
-        """Switch between Normal and Plan (Ctrl+P). Bypass is never one keypress away: it is turned
-        on only by /bypass or --bypass; Ctrl+P while it is on turns it off."""
+        """Cycle Approve → Auto → Plan → Approve (Ctrl+P). Bypass is never one keypress away: it is
+        turned on only by /bypass or --bypass; Ctrl+P while it is on goes back to Approve."""
         if getattr(oc, "get_bypass_safeguards", lambda: False)():
-            oc.set_bypass_safeguards(False)
-            self._add_status("✓ Mode: Normal (bypass off; confirm before risky tools)", "success")
+            self._switch_mode("approve")
         elif getattr(self, "_plan_enabled", False):
-            oc.run_tool("exit_plan_mode", {"plan": "", "question_to_clarify_with_user": ""})
-            self._plan_enabled = False
-            self._add_status("✓ Mode: Normal (confirm before risky tools)", "success")
+            self._switch_mode("approve")
+        elif oc.get_approval_mode() == "auto":
+            self._switch_mode("plan")
         else:
-            oc.run_tool("enter_plan_mode", {"reason": "User entered plan mode"})
+            self._switch_mode("auto")
+
+    def _switch_mode(self, mode: str) -> None:
+        """Approve, auto or plan, in the agent and on screen."""
+        was_plan = bool(getattr(self, "_plan_enabled", False))
+        if mode == "plan":
+            oc.set_bypass_safeguards(False)
+            if not was_plan:
+                oc.run_tool("enter_plan_mode", {"reason": "User entered plan mode"})
             self._plan_enabled = True
-            self._add_status("✓ Mode: Plan (read-only exploration)", "success")
+        else:
+            if was_plan:
+                oc.run_tool("exit_plan_mode", {"plan": "", "question_to_clarify_with_user": ""})
+            oc.set_mode(mode)
+            self._plan_enabled = False
+        self._add_status(f"✓ Mode: {mode.capitalize()} ({oc.MODE_HELP[mode]})", "success")
         self._refresh_header()
+
+    def _notice(self, text: str, level: str = "") -> None:
+        """A short status line from the harness (auto mode), from any thread."""
+        try:
+            if threading.current_thread() is threading.main_thread():
+                self._add_status(text, level)
+            else:
+                self.call_from_thread(self._add_status, text, level)
+        except Exception:
+            pass
 
     def action_toggle_plan_mode(self) -> None:
         """Toggle plan mode (for /plan command)."""

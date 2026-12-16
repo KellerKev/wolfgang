@@ -32,6 +32,7 @@ wolfgang [options]
 | `-C DIR`, `--project DIR` | Work in `DIR` instead of the current directory |
 | `-m NAME`, `--model NAME` | Use this model for this run without changing `default_model`; also makes `[roles]` inert for the run |
 | `--bypass`, `--yolo` | Start with approvals switched off for this session (like `/bypass`). Refused in a sandbox whose profile sets `force_bypass_off` |
+| `--auto` | Start in auto mode: a check approves safe tool calls, refuses risky ones the model chose on its own, and asks you about the rest (like `/auto`) |
 | `--auto-discover [URL]` | List the models of an OpenAI-compatible server and use them this run; without a URL, the saved endpoints ([getting started](getting-started.md)) |
 | `--version` (also `wolfgang version`) | Print the installed version |
 
@@ -152,6 +153,8 @@ Details: [the agent harness](harness.md).
 
 | Command | Aliases | Meaning | Where |
 |---|---|---|---|
+| `/mode [approve\|auto\|plan]` | | Show or set the mode ([modes](harness.md#modes-approve-auto-and-plan)) | both |
+| `/auto [on\|off]` | | Toggle auto mode | both |
 | `/bypass` | `/by` | Approve every tool action automatically, this session only | both |
 | `/safeguards` | `/sg` | Ask for approval again; `/safeguards always` also clears a stored `bypass` | both |
 | `/guard readonly on\|off` | | Refuse every write, edit, mutating command or external tool | both |
@@ -257,7 +260,7 @@ ordinary hosted APIs do not need them.
 | Tab | Accept the highlighted slash command |
 | Esc | Close a panel, or stop the running answer |
 | Ctrl+T | Pick the model |
-| Ctrl+P | Switch between Normal and Plan; while bypass is on, turn it off |
+| Ctrl+P | Cycle the mode: Approve → Auto → Plan; while bypass is on, back to Approve |
 | Ctrl+L | Clear the conversation (also ends a private session) |
 | Ctrl+V | Attach the image on the clipboard |
 | Ctrl+Alt+C | Copy the selected text or message |
@@ -316,6 +319,7 @@ turns). Any other name can be used with `/role run` and in `[guardian]` routing.
 | `verify_max_retries` | `2` | Fix attempts after failing tests |
 | `verify_timeout` | `600` | Seconds the test command may run |
 | `auto_plan` | `true` | Steer the model to plan mode for complex tasks |
+| `start_mode` | `"approve"` | The mode a session starts in: `approve`, `auto` or `plan` (`--auto` wins) |
 | `todos` | `true` | Steer the model to keep a todo list |
 | `clarify` | `true` | Steer the model to ask when a request is ambiguous |
 | `skill_autoload` | `true` | Load skills whose triggers match the first or the latest message |
@@ -347,6 +351,8 @@ and examples: [Guardian](guardian.md).
 | `readonly_allow_tools` | `[]` | `mcp__…`/`smcp__…` tools still allowed in read-only mode |
 | `bash_llm` | `true` | In read-only mode, let the guard model judge unclear shell commands (else they are refused) |
 | `role` | `"guard"` | The `[roles]` name of the guard model |
+| `auto_role` | `""` | Auto mode: the `[roles]` name of the model that checks tool calls; empty = the model you work with |
+| `auto_timeout` | `30` | Auto mode: seconds to wait for the check; a slower check asks you |
 | `triage` | `false` | Classify every turn |
 | `triage_llm` | `true` | Use the guard model for triage (else patterns only) |
 | `private_role` | `"private"` | The `[roles]` name that serves private turns |

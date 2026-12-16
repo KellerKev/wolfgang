@@ -191,6 +191,9 @@ _wolfgang_config = None  # Cached config (secret refs resolved)
 _wolfgang_config_raw = None  # Pre-interpolation copy: preserves ${secret:...} refs across saves
 _plan_mode_active = False  # Plan mode state for agent API
 _bypass_safeguards = False  # If True, auto-approve tool permissions.
+_approval_mode = "approve"  # "approve": ask before gated tools; "auto": the auto-mode check decides
+_approval_note = threading.local()   # why auto mode hands a call to the user, for the approval UI
+_notice_handler = None      # fn(text, level): short status lines from the harness (auto mode)
 
 
 def connection_manager():
@@ -657,6 +660,118 @@ def set_approval_handler(fn):
     _approval_handler = fn
 
 
+def set_notice_handler(fn):
+    """Register fn(text, level) for short status lines from the harness (auto mode's decisions)."""
+    global _notice_handler
+    _notice_handler = fn
+
+
+def notice(text: str, level: str = "") -> None:
+    fn = _notice_handler
+    if fn is None:
+        log.info("%s", text)
+        return
+    try:
+        fn(text, level)
+    except Exception:
+        log.info("%s", text)
+
+
+def approval_note() -> str:
+    """Why the approval being asked for right now was handed to the user (auto mode), or ''."""
+    return getattr(_approval_note, "text", "") or ""
+
+
+APPROVAL_MODES = ("approve", "auto")
+
+
+def set_approval_mode(mode: str) -> str:
+    """'approve' (ask before gated tools) or 'auto' (the auto-mode check decides; see
+    wolfgang/plugins/guardian/auto.py). Plan mode and bypass are separate switches."""
+    global _approval_mode
+    mode = (mode or "approve").strip().lower()
+    if mode not in APPROVAL_MODES:
+        raise ValueError(f"unknown mode '{mode}' (approve or auto)")
+    _approval_mode = mode
+    return _approval_mode
+
+
+def get_approval_mode() -> str:
+    return _approval_mode
+
+
+MODES = ("approve", "auto", "plan")
+
+
+def current_mode() -> str:
+    """The mode the user sees: 'bypass', 'plan', 'auto' or 'approve'."""
+    if get_bypass_safeguards():
+        return "bypass"
+    if get_plan_mode():
+        return "plan"
+    return _approval_mode
+
+
+def set_mode(mode: str) -> str:
+    """Switch to 'approve', 'auto' or 'plan'. Leaving bypass is part of every switch; plan keeps
+    the approval mode underneath, so a plan approved in auto mode is carried out in auto mode."""
+    mode = (mode or "").strip().lower()
+    if mode not in MODES:
+        raise ValueError(f"unknown mode '{mode}': approve, auto or plan")
+    set_bypass_safeguards(False)
+    if mode == "plan":
+        set_plan_mode(True)
+    else:
+        set_plan_mode(False)
+        set_approval_mode(mode)
+    return current_mode()
+
+
+MODE_HELP = {
+    "approve": "asks before tools that change something or leave the project",
+    "auto": "a check approves safe tool calls, refuses risky ones the model chose on its own, "
+            "and asks you about the rest",
+    "plan": "read-only exploration, then a plan for you to approve",
+    "bypass": "approves every tool call without asking (this session only)",
+}
+
+
+def apply_start_mode(auto: bool = False) -> None:
+    """The mode a session starts in: --auto, else [harness] start_mode (approve, auto or plan)."""
+    if auto:
+        set_approval_mode("auto")
+        return
+    start = str(get_harness_setting("start_mode") or "approve").strip().lower()
+    if start == "auto":
+        set_approval_mode("auto")
+    elif start == "plan":
+        set_plan_mode(True)
+    elif start != "approve":
+        log.warning("[harness] start_mode = %r is not approve, auto or plan; starting in approve", start)
+
+
+def _note_answers(answers: dict) -> None:
+    """The user's answers to the model's questions are the user's words too (auto mode)."""
+    try:
+        note_user_message("\n".join(f"Answer to '{q}': {a}" for q, a in answers.items()))
+    except Exception:
+        pass
+
+
+def note_user_message(content) -> None:
+    """Record a message the user wrote (auto mode counts only these as authorization)."""
+    if isinstance(content, list):
+        text = "\n".join(b.get("text", "") for b in content
+                         if isinstance(b, dict) and b.get("type") == "text")
+    else:
+        text = str(content or "")
+    try:
+        from wolfgang.plugins.guardian import auto as _auto
+        _auto.note_user_message(text)
+    except Exception:
+        pass
+
+
 _REPL_APPROVAL_LOCK = threading.Lock()
 
 
@@ -676,7 +791,10 @@ def _repl_approval_handler(tool_name, tool_args, permission_keys):
         what = str(args.get("sql") or args.get("query") or "").strip()
     else:
         what = ", ".join(f"{k}={v}" for k, v in args.items())
+    note = approval_note()
     with _REPL_APPROVAL_LOCK:
+        if note:
+            print(f"\n{CYAN}{note}{RESET}", end="")
         print(f"\n{YELLOW}{BOLD}Approve {tool_name}:{RESET} {what[:2000]}")
         if tool_name in ("write", "edit"):
             try:
@@ -1358,6 +1476,11 @@ def _guardian_session_reset():
         from wolfgang.plugins.guardian import prompt_guard, triage
         triage.reset_session()
         prompt_guard.reset_session()
+    except Exception:
+        pass
+    try:
+        from wolfgang.plugins.guardian import auto as _auto
+        _auto.reset()             # the conversation is gone, so is what the user asked for
     except Exception:
         pass
 
@@ -2633,21 +2756,10 @@ _IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".t
 _PDF_CACHE: dict = {}       # realpath -> [mtime_ns, size, reader, lines, pages_read]
 _PDF_CACHE_MAX = 4
 
-
-class _PdfLocked(Exception):
-    pass
-
-
-def _file_head(path: str, n: int = 8192) -> bytes:
-    with open(path, "rb") as f:
-        return f.read(n)
-
-
-def _looks_binary(head: bytes) -> bool:
-    """A NUL byte in the first block, and no UTF-16/32 byte order mark: not text."""
-    if head.startswith((b"\xff\xfe", b"\xfe\xff")):
-        return False
-    return b"\x00" in head
+from wolfgang.core import filetext as _filetext
+_PdfLocked = _filetext.PdfLocked
+_file_head = _filetext.file_head
+_looks_binary = _filetext.looks_binary
 
 
 def _pdf_text_lines(path: str, need: int) -> tuple[list[str], int, int]:
@@ -2658,15 +2770,7 @@ def _pdf_text_lines(path: str, need: int) -> tuple[list[str], int, int]:
     key = os.path.realpath(path)
     hit = _PDF_CACHE.get(key)
     if not hit or hit[0] != st.st_mtime_ns or hit[1] != st.st_size:
-        from pypdf import PdfReader
-        reader = PdfReader(path)
-        if reader.is_encrypted:
-            try:
-                opened = reader.decrypt("")     # many PDFs are encrypted with an empty password
-            except Exception:
-                opened = 0
-            if not opened:
-                raise _PdfLocked()
+        reader = _filetext.open_pdf(path)
         hit = [st.st_mtime_ns, st.st_size, reader, [], 0]
         _PDF_CACHE.pop(key, None)
         while len(_PDF_CACHE) >= _PDF_CACHE_MAX:
@@ -2675,13 +2779,7 @@ def _pdf_text_lines(path: str, need: int) -> tuple[list[str], int, int]:
     reader, lines = hit[2], hit[3]
     total = len(reader.pages)
     while hit[4] < total and len(lines) < need:
-        n = hit[4]
-        try:
-            text = reader.pages[n].extract_text() or ""
-        except Exception as e:  # one damaged page should not lose the rest
-            text = f"[this page could not be read: {e}]"
-        lines.append(f"--- page {n + 1} of {total} ---\n")
-        lines.extend(line + "\n" for line in text.splitlines())
+        lines.extend(_filetext.page_lines(reader, hit[4], total))
         hit[4] += 1
     return lines, hit[4], total
 
@@ -2725,7 +2823,7 @@ def read_file(args):
         head = _file_head(path)
     except Exception as e:
         return f"error: {e}"
-    if b"%PDF-" in head[:1024]:
+    if _filetext.is_pdf(head):
         return _read_pdf(path, args)
     if _looks_binary(head):
         hint = (" To show it to the model, attach it in the terminal UI with /image <path>."
@@ -2823,47 +2921,116 @@ def glob_files(args):
         return f"error: {e}"
 
 
+_GREP_MAX_HITS = 50
+_GREP_STALL_S = 5.0        # no progress on a file for this long: the pattern is stuck
+_GREP_TOTAL_S = 30.0       # the whole search, PDFs included
+
+
 def grep_files(args):
     """Search files for regex pattern"""
     try:
-        pattern = re.compile(args["pattern"], re.IGNORECASE if args.get("ignore_case") else 0)
+        re.compile(args["pattern"], re.IGNORECASE if args.get("ignore_case") else 0)
     except re.error as e:
         return f"error: invalid regex: {e}"
 
-    _blk = _sensitive_target(args.get("path", "."))
+    search_path = args.get("path", ".")
+    _blk = _sensitive_target(search_path)
     if _blk:
         return f"error: refusing to search sensitive path ({_blk})"
 
-    # The pattern is model-supplied; a catastrophic-backtracking regex on a long line
-    # could hang the process. Run the scan under a wall-clock deadline and bound the
-    # per-line length searched, so a pathological pattern can't DoS the agent.
-    state = {"hits": [], "done": False}
+    # The pattern is model-supplied, and Python's `re` holds the interpreter lock while it matches,
+    # so a pattern that backtracks without end cannot be stopped by a thread. The matching runs in
+    # its own process (wolfgang/core/filetext.py) that is ended when it makes no progress on a file
+    # for a few seconds. This process walks the files and leaves out sensitive ones.
+    proc = subprocess.Popen(
+        [sys.executable, "-I", _filetext.__file__], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL, text=True, bufsize=1, cwd=os.getcwd())
+    state = {"hits": [], "partial": [], "acked": 0, "sent": 0, "done": False,
+             "last": time.monotonic()}
+    lock = threading.Lock()
 
-    def _work():
-        search_path = args.get("path", ".")
-        for filepath in globlib.glob(search_path + "/**", recursive=True):
-            if not os.path.isfile(filepath) or _sensitive_target(filepath):
-                continue
+    def _reader():
+        for raw in proc.stdout:
             try:
-                for line_num, line in enumerate(open(filepath, errors="ignore"), 1):
-                    if pattern.search(line[:2000]):
-                        state["hits"].append(f"{filepath}:{line_num}:{line.rstrip()[:100]}")
-                        if len(state["hits"]) >= 50:
-                            break
-            except Exception:
-                pass
-            if len(state["hits"]) >= 50:
-                break
-        state["done"] = True
+                msg = json.loads(raw)
+            except ValueError:
+                continue
+            with lock:
+                state["last"] = time.monotonic()
+                if "hit" in msg:
+                    state["hits"].append(msg["hit"])
+                elif "partial" in msg:
+                    state["partial"].append(msg["partial"])
+                elif msg.get("ack"):
+                    state["acked"] = int(msg["ack"])
+                elif msg.get("done"):
+                    state["done"] = True
 
-    import threading
-    t = threading.Thread(target=_work, daemon=True)
-    t.start()
-    t.join(timeout=5.0)
-    if not state["done"]:
+    def _files():
+        if os.path.isfile(search_path):
+            yield search_path
+            return
+        for fp in globlib.glob(search_path + "/**", recursive=True):
+            if os.path.isfile(fp) and not _sensitive_target(fp):
+                yield fp
+
+    def _writer():
+        try:
+            proc.stdin.write(json.dumps({"pattern": args["pattern"],
+                                         "ignore_case": bool(args.get("ignore_case")),
+                                         "max_hits": _GREP_MAX_HITS,
+                                         "deadline_s": _GREP_TOTAL_S}) + "\n")
+            for fp in _files():
+                if "\n" in fp:
+                    continue
+                proc.stdin.write(fp + "\n")
+                proc.stdin.flush()
+                with lock:
+                    if state["sent"] == state["acked"]:
+                        state["last"] = time.monotonic()   # the worker was idle, not stuck
+                    state["sent"] += 1
+            proc.stdin.close()
+        except (BrokenPipeError, OSError, ValueError):
+            pass
+
+    threads = [threading.Thread(target=_reader, daemon=True),
+               threading.Thread(target=_writer, daemon=True)]
+    for t in threads:
+        t.start()
+    deadline = time.monotonic() + _GREP_TOTAL_S + _GREP_STALL_S
+    stuck = timed_out = False
+    while proc.poll() is None:
+        time.sleep(0.05)
+        now = time.monotonic()
+        with lock:
+            busy = state["sent"] > state["acked"]
+            quiet = now - state["last"]
+        if busy and quiet > _GREP_STALL_S:
+            stuck = True
+            break
+        if now > deadline:
+            timed_out = True
+            break
+    if proc.poll() is None:
+        proc.kill()
+    proc.wait()
+    threads[0].join(timeout=1.0)
+    with lock:
+        hits, partial = list(state["hits"]), list(state["partial"])
+    if stuck and not hits:
         return ("error: grep aborted — the pattern took too long (possible catastrophic "
                 "backtracking). Use a simpler or more literal pattern.")
-    return "\n".join(state["hits"]) or "no matches found"
+    out = "\n".join(hits) or "no matches found"
+    notes = []
+    if stuck:
+        notes.append("stopped: the pattern took too long on one file; the matches before it are shown")
+    if timed_out:
+        notes.append(f"stopped after {int(_GREP_TOTAL_S)} s; narrow the path for a full search")
+    if partial:
+        notes.append("PDFs searched only in part: " + ", ".join(partial[:5]))
+    if notes:
+        out += "\n… [" + "; ".join(notes) + "] …"
+    return out
 
 
 _SHELL_ENV_ALWAYS_DROP = ("WOLFGANG_SECRETS_PASSPHRASE", "WOLFGANG_SECRETS_KEY_FILE")
@@ -3228,6 +3395,7 @@ def ask_user_question(args):
 
         answers = res.get("answers")
         if isinstance(answers, dict):
+            _note_answers(answers)
             return json.dumps(answers, indent=2)
         return "error: invalid answers"
 
@@ -3291,6 +3459,7 @@ def ask_user_question(args):
             except (KeyboardInterrupt, EOFError):
                 answers[header] = ""
 
+    _note_answers(answers)
     return json.dumps(answers, indent=2)
 
 
@@ -3707,7 +3876,7 @@ TOOLS = {
         glob_files,
     ),
     "grep": (
-        "Search files for a regex pattern. Returns matching lines with file:line:content format.",
+        "Search files for a regex pattern. Returns matching lines with file:line:content format. PDFs are searched by their text (hits name the page); other binary files are skipped.",
         {"pattern": "string", "path": "string?", "ignore_case": "boolean?"},
         grep_files,
     ),
@@ -4089,22 +4258,64 @@ def _search_root(tool_name, args) -> str | None:
     return str(Path(base).expanduser().resolve())
 
 
+class _AutoRefused(Exception):
+    """Auto mode refused a call; the reason goes back to the model."""
+
+
+_AUTO_REFUSED_HINT = ("If there is a safer way to do this, use it. If there is none, make the same "
+                      "call again: the user is then asked.")
+
+
 def _permission_gate(local_name, args):
     """Provider-style permission / approval gate. Returns an error string to block
     the tool, or None to allow it (caching any granted decisions as a side
     effect). Reads a provider plugin's permissions source + local overrides."""
+    try:
+        return _permission_gate_inner(local_name, args)
+    except _AutoRefused as e:
+        return f"error: auto mode refused this call: {e}. {_AUTO_REFUSED_HINT}"
+
+
+def _short_call(local_name, args) -> str:
+    a = dict(args or {})
+    detail = (a.get("cmd") or a.get("command") or a.get("path") or a.get("file_path")
+              or a.get("pattern") or a.get("sql") or "")
+    detail = " ".join(str(detail).split())
+    return f"{local_name} {detail[:70]}".strip()
+
+
+def _permission_gate_inner(local_name, args):
     store = _load_permissions_store() if PermissionsStore is not None else None
 
     def _maybe_approve(permission_keys: list[dict]) -> str | None:
-        """Return a decision string, or None if no handler."""
+        """Return a decision string, or None if no handler. In auto mode the auto-mode check
+        decides first: allow, refuse (raises _AutoRefused), or hand the call to the user."""
         if get_bypass_safeguards():
             return "allow_once"
+        note = ""
+        if _approval_mode == "auto":
+            from wolfgang.plugins.guardian import auto as _auto
+            d = _auto.decide(local_name, args, permission_keys, get_guardian_config())
+            if d.kind == "allow":
+                notice(f"auto ✓ {_short_call(local_name, args)} — {d.reason}", "")
+                return "allow_once"
+            if d.kind == "deny":
+                notice(f"auto ✗ {_short_call(local_name, args)} — refused: {d.reason}", "warning")
+                raise _AutoRefused(d.reason)
+            note = f"Auto mode asks you: {d.reason}"
         if _approval_handler is None:
             return None
+        _approval_note.text = note
         try:
-            return _approval_handler(local_name, args, permission_keys)
+            decision = _approval_handler(local_name, args, permission_keys)
         except Exception:
-            return "deny"
+            decision = "deny"
+        finally:
+            _approval_note.text = ""
+        if note and decision not in (None, "deny", "denied"):
+            from wolfgang.plugins.guardian import auto as _auto
+            _auto.user_allowed()
+        return decision
 
     if store is not None and make_bash_permission_key is not None and local_name == "bash":
         cmd = str(args.get("cmd") or args.get("command") or "")
@@ -5743,7 +5954,7 @@ def parse_openai_response(data):
 SLASH_COMMANDS = [
     "/quit", "/q", "/clear", "/c", "/help", "/h", "/model", "/m",
     "/custom", "/custom add", "/custom rm", "/custom list", "/update",
-    "/plan", "/autoplan", "/verify", "/maxsteps", "/bypass", "/safeguards",
+    "/plan", "/auto", "/mode", "/autoplan", "/verify", "/maxsteps", "/bypass", "/safeguards",
     "/undo", "/todos", "/clarify", "/think",
     "/roles", "/role", "/role set", "/role unset", "/role run", "/orchestrate",
     "/memory", "/skill", "/skills", "/mcp", "/smcp", "/index", "/rag",
@@ -5847,6 +6058,8 @@ def print_help():
   /undo     - Revert the last file change made by the agent
   /todos    - Show the current todo list
   /plan     - Toggle plan mode (block edits/bash until you exit)
+  /auto     - Toggle auto mode: a check approves safe tool calls and asks about risky ones
+  /mode     - Show or set the mode: approve | auto | plan
   /bypass   - Dangerous mode: auto-approve everything (session-only, not persisted)
   /safeguards - Re-enable approval prompts
   /autoplan - Toggle auto plan-mode for complex tasks (on|off)
@@ -5955,6 +6168,9 @@ def build_arg_parser():
                        help="Use the plain line-by-line REPL instead of the terminal UI")
     parser.add_argument("--bypass", "--yolo", action="store_true",
                        help="Approve every tool call without asking, for this run (like /bypass)")
+    parser.add_argument("--auto", action="store_true",
+                       help="Start in auto mode: a check approves safe tool calls, refuses risky "
+                            "ones the model chose on its own and asks you about the rest (like /auto)")
     parser.add_argument("--auto-discover", nargs="?", const="", default=None,
                        metavar="URL",
                        help="List the models of an OpenAI-compatible server (llama.cpp, vLLM, "
@@ -5993,6 +6209,9 @@ def main():
     if _approval_handler is None:
         # The plain REPL asks on the terminal; without it every gated tool would be denied.
         set_approval_handler(_repl_approval_handler)
+    if _notice_handler is None:
+        set_notice_handler(lambda text, level="": print(
+            f"{YELLOW if level == 'warning' else DIM}{text}{RESET}"))
 
     # Unlock the secret store up front if any config references it, so the
     # passphrase prompt happens once at startup rather than mid-session.
@@ -6068,6 +6287,25 @@ def main():
                     print(f"{GREEN}✓ Plan mode ON{RESET} {DIM}— edits/bash blocked until you exit{RESET}")
                 else:
                     print(f"{GREEN}✓ Plan mode OFF{RESET}")
+                continue
+            if user_input in ("/auto", "/auto on", "/auto off") or user_input == "/mode" \
+                    or user_input.startswith("/mode "):
+                parts = user_input.split()
+                try:
+                    if parts[0] == "/auto":
+                        want = "approve" if (parts[1:] == ["off"] or (
+                            not parts[1:] and current_mode() == "auto")) else "auto"
+                        set_mode(want)
+                    elif len(parts) > 1:
+                        set_mode(parts[1])
+                except ValueError as e:
+                    print(f"{YELLOW}{e}{RESET}")
+                    continue
+                m = current_mode()
+                print(f"{GREEN}✓ Mode: {m}{RESET} {DIM}— {MODE_HELP[m]}{RESET}")
+                if len(parts) == 1 and parts[0] == "/mode":
+                    print(f"{DIM}  /mode approve · /mode auto · /mode plan (Ctrl+P cycles them in the "
+                          f"terminal UI){RESET}")
                 continue
             if user_input in ("/bypass", "/by") or user_input.startswith("/bypass "):
                 set_bypass_safeguards(True)
@@ -6546,6 +6784,7 @@ def main():
             if _tri:
                 print(f"{DIM}{_tri}{RESET}")
             messages.append({"role": "user", "content": expanded})
+            note_user_message(user_input)
 
             # ── Agentic loop ──────────────────────────────────────────────
             # run_inference() handles one full request/response turn.
@@ -6774,6 +7013,7 @@ def main():
             # If user pressed Ctrl+C and typed a follow-up, feed it in immediately
             if next_input:
                 messages.append({"role": "user", "content": next_input})
+                note_user_message(next_input)
                 response = None
                 t_start = time.monotonic()
                 while True:
@@ -6879,6 +7119,7 @@ def run() -> None:
     _pre.add_argument("-m", "--model", type=str)
     _pre.add_argument("-C", "--project", type=str, default=None)
     _pre.add_argument("--bypass", "--yolo", action="store_true")
+    _pre.add_argument("--auto", action="store_true")
     _pre.add_argument("--auto-discover", nargs="?", const="", default=None)
     _pre_args, _ = _pre.parse_known_args()
 
@@ -6901,6 +7142,7 @@ def run() -> None:
         MODEL = _pre_args.model
     if _pre_args.bypass:
         set_bypass_safeguards(True)
+    apply_start_mode(auto=_pre_args.auto)
 
     # --auto-discover [URL]: query OpenAI-compatible endpoint(s) for their models and
     # populate the [[auto_discovered_models]] config block, which is only loaded while

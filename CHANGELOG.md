@@ -4,6 +4,34 @@ All notable changes to Wolfgang are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to
 adopt [Semantic Versioning](https://semver.org/) from its first tagged release.
 
+## Unreleased
+
+### Added
+
+- Auto mode, next to approve and plan mode. It answers the approval questions approve mode would ask:
+  - **No model needed:** an edit inside the project, or a shell command that only reads, runs. A
+    write outside the project, or to a file that decides what runs later or holds secrets, always
+    asks you.
+  - **Everything else** goes to a check by the model you work with (or `[guardian] auto_role`),
+    with only your own messages counting as authorization.
+  - **Outcomes:** safe calls run. A risky call you did not ask for is refused back to the model
+    with the reason. You are asked when you asked for it, on a repeat, after 3 refusals in a row,
+    and whenever the check fails.
+  - **Switching:** Ctrl+P cycles Approve → Auto → Plan; also `/mode`, `/auto`, `--auto` and
+    `[harness] start_mode`.
+  - **Plans:** an approved plan is carried out in the mode it was made from.
+- `grep` searches the text of PDFs. A hit names the page and carries the line number `read`
+  shows for that line.
+
+### Fixed
+
+- `grep` stopping a pattern that backtracks without end never worked: Python's `re` holds the
+  interpreter lock, so the watching thread could not act and Wolfgang hung. The matching now runs
+  in its own process, which is ended when it makes no progress on a file for 5 seconds; the
+  matches found before that are kept.
+- `grep` given a single file searched nothing. Binary files are skipped instead of matched as
+  unreadable bytes.
+
 ## [0.1.5] — 2026-12-16
 
 ### Added

@@ -136,6 +136,7 @@ confirmed. By default the prompt guard flags a suspicious turn for the gateway t
 | **Models and roles** | Use any hosted, self-hosted or local model; send planning, coding, review and summaries to different models | `wolfgang provider add …` · `/m` · `/role set coder <model>` · `/orchestrate on` |
 | **Coding harness** | Read, search and edit files, run commands and tests, plan before editing, keep a todo list, search the web after asking | type a task · `/plan` · `/verify on` · `/todos` |
 | **Safety and approvals** | See a diff or the exact command before anything changes; undo; credential files are refused | on by default · `/undo` · `/guard readonly on` |
+| **Modes** | Approve asks first; auto lets a check approve safe calls and refuse risky ones; plan explores read-only and proposes | Ctrl+P · `/mode` · `--auto` |
 | **Privacy controls** | Mask personal data, keep confidential turns on private models, catch prompt injection | `/guard pii on` · `/guard triage on` · `/guard prompt on` |
 | **Memory** | Project instructions and notes that carry over between sessions; optional linked graph memory | `/init` · `/memory add <note>` · `/memory search <query>` |
 | **Code search** | Find code by meaning instead of reading whole files (needs the graph memory) | `/index` |
@@ -221,7 +222,7 @@ assumptions. Any implementation of OAA can serve as the gateway.
 | [Getting started and models](docs/getting-started.md) | installing, hosted providers, local models, gateways, model roles |
 | [Guardian](docs/guardian.md) | personal-data masking, read-only mode, triage, the prompt guard |
 | [Working with an OAA gateway](docs/gateway.md) | encrypted channel, attestations, masking and routing, SMCP |
-| [The agent harness](docs/harness.md) | plan mode, verification, skills, MCP/SMCP tools, memory, lakesh, images, PDFs |
+| [The agent harness](docs/harness.md) | modes (approve, auto, plan), verification, skills, MCP/SMCP tools, memory, lakesh, images, PDFs |
 | [Sandboxes (preview)](docs/SANDBOX.md) | podman profiles, egress allowlists, launcher vouchers, hooks, secrets |
 | [Guard service](docs/guard.md) | your own AI check on your own model, for a gateway |
 | [Reference](docs/reference.md) | every command, flag, setting, environment variable and file |

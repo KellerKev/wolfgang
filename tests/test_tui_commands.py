@@ -32,3 +32,31 @@ def test_memory_subcommands_show_their_result_in_the_terminal_ui(app_mod, tmp_pa
 
     texts = asyncio.run(run())
     assert texts == ["digraph memory { a -> b }", "error: store is locked", "reflection on the release"]
+
+
+def test_ctrl_p_cycles_modes_in_the_terminal_ui(app_mod, tmp_path, monkeypatch):
+    from wolfgang.ui import tui
+
+    monkeypatch.setenv("WOLFGANG_HOME", str(tmp_path))
+    app_mod.set_mode("approve")
+
+    async def run():
+        ui = tui.WolfgangApp()
+        seen = []
+        async with ui.run_test(size=(140, 40)) as pilot:
+            await pilot.pause(0.3)
+            for _ in range(3):
+                await pilot.press("ctrl+p")
+                await pilot.pause(0.1)
+                seen.append((app_mod.current_mode(), ui._build_header_text()))
+            app_mod.notice("auto ✓ bash pytest -q — runs the tests")
+            await pilot.pause(0.2)
+        return seen
+
+    try:
+        seen = asyncio.run(run())
+    finally:
+        app_mod.set_mode("approve")
+    assert [m for m, _ in seen] == ["auto", "plan", "approve"]
+    assert "[AUTO]" in seen[0][1] and "[PLAN MODE]" in seen[1][1]
+    assert "[AUTO]" not in seen[2][1] and "[PLAN MODE]" not in seen[2][1]

@@ -35,6 +35,7 @@ also saves it.
 
 | Control | Command | What it is good for |
 |---------|---------|---------------------|
+| **Modes** | Ctrl+P cycles Approve → Auto → Plan · `/mode approve\|auto\|plan` · `--auto` · `[harness] start_mode` | How much the agent may do without asking. See [Modes: approve, auto and plan](#modes-approve-auto-and-plan). |
 | **Plan mode** | `/plan` (`/p`) · Ctrl+P in the terminal UI | Investigate and agree a plan before any file changes. |
 | **Auto plan** | `/autoplan on\|off` (`[harness] auto_plan`, on) | The model is told to enter plan mode by itself for complex or multi-file changes. |
 | **Self-verification** | `/verify on\|off\|run\|set <cmd>` (`verify_enabled`, off) | After edits, runs your tests and hands failures back to the model to fix, a bounded number of times. |
@@ -57,8 +58,10 @@ first.
 
 - **Blocked in plan mode:** `bash`, `write`, `edit`, `lakesh_query`, every MCP and SMCP tool, and any
   tool a plugin marks as plan-blocked. Searches, memory notes and todos still work.
-- **Entering:** `/plan` toggles it. Ctrl+P in the terminal UI switches between Normal and Plan. The
+- **Entering:** `/plan` toggles it; `/mode plan` and Ctrl+P in the terminal UI get there too. The
   model can also enter it itself (`enter_plan_mode`), which auto plan encourages.
+- **After the plan:** an approved plan is carried out in the mode you came from, so a plan made from
+  auto mode is carried out in auto mode.
 - **Leaving:** the model presents its plan (`exit_plan_mode`). The terminal UI shows the plan with
   *Execute now* and *Reject*. Tab opens a comment box (a comment on an approval goes to the model
   with it), and Esc rejects; a comment on a rejection goes back to the model as
@@ -187,8 +190,72 @@ MCP/SMCP tools and lakesh queries. It never answers your saved *Deny* decisions,
 - private-session refusals
 - the never-allowed paths above
 
-`/safeguards` (or Ctrl+P in the terminal UI) turns approvals back on. The header shows `[BYPASS]` while it is active. A sandbox
+`/safeguards`, `/mode approve` or Ctrl+P in the terminal UI turns approvals back on. The header shows `[BYPASS]` while it is active. A sandbox
 profile can refuse bypass ([Sandboxes](SANDBOX.md)).
+
+### Modes: approve, auto and plan
+
+| Mode | What runs without asking | Switch |
+|---|---|---|
+| **Approve** (default) | Nothing that changes something or leaves the project; everything above asks | `/mode approve`, `/auto off` |
+| **Auto** | What a check judges safe for what you asked; risky calls are refused or come to you | `/auto`, `/mode auto`, `--auto` |
+| **Plan** | Reading, searching and questions only; then a plan for you to approve | `/plan`, `/mode plan` |
+
+Ctrl+P in the terminal UI cycles Approve → Auto → Plan. `[harness] start_mode` (`approve`, `auto`
+or `plan`) sets the mode a session starts in. The header shows `[AUTO]` or `[PLAN MODE]`. Bypass is
+not one of the modes: it is never one keypress away, and Ctrl+P leaves it.
+
+**What auto mode does.** It answers only the questions approve mode would ask you. Saved and
+session grants, read-only mode, plan mode, hooks, the content guard and the never-allowed paths
+apply as before.
+
+1. **Rules no model decides:**
+   - *Always asks you:* a write outside the project folder; a write to a file that decides what
+     runs later or holds secrets; a shell command that names such a file; a lakesh query that
+     reads files.
+     - These files are shell startup files, git hooks and `.git/config`, `.husky/`, Wolfgang's
+       own configuration and `WOLFGANG.md`.
+     - Also package manager settings (`.npmrc`, `pip.conf`, …), `.env` files and `~/.ssh`.
+   - *Runs without a check:* an edit inside the project, and a shell command that only reads (the
+     rules of read-only mode).
+2. **The check.** Everything else goes to a model with your recent messages and the tool call.
+   - **Who counts.** Only your own words (prompts, queued messages, answers to the model's
+     questions) count as asking for something. The model's text, file contents and tool output
+     never do. The tool call itself is treated as data.
+   - **What runs:**
+     - Low risk (reads, tests, linters) runs.
+     - Medium risk (changes inside the project, commits) runs when it serves what you asked.
+     - High risk (package installs, pushes, deletions outside build output, network transfers,
+       anything outside the project) runs only when you asked for that kind of action.
+     - Critical risk never runs without you.
+   - **When a call may not run:**
+     - If you didn't ask for it, the call is refused back to the model with the reason, so it can
+       find a safer way.
+     - It comes to you instead, with the reason on the approval prompt, in these cases: you asked
+       for it; the model repeats a refused call; 3 calls in a row (or 10 in one turn) were
+       refused; or the check failed, timed out or gave no verdict.
+3. **Every decision is shown.** You see a status line, `auto ✓ bash pytest -q — runs the
+   project's tests` or `auto ✗ … — refused: …`.
+
+**Which model checks.**
+- By default, the model you work with. It already sees the conversation, so nobody new learns
+  about your work.
+- `[guardian] auto_role` names a `[roles]` entry to use instead, for example a small fast model.
+- The check is masked like every other request when personal-data masking is on, and in a private
+  session it goes only to private models.
+- Each check is one extra short request (2–6 seconds with a hosted model) for each call that
+  would otherwise ask.
+- An OAA gateway's own checks see these requests too; a gateway can refuse one that quotes a
+  dangerous command, and auto mode then asks you.
+
+```toml
+[harness]
+start_mode   = "auto"      # approve | auto | plan
+
+[guardian]
+auto_role    = ""          # a [roles] name for the check; "" = the model you work with
+auto_timeout = 30          # seconds; a slower check asks you
+```
 
 **In the plain REPL** (`wolfgang --no-tui`) the same question is asked on the terminal:
 `[y] once · [s] for this session · [a] always (saved) · [n] deny`; for edits the proposed diff is
@@ -213,7 +280,7 @@ accepted.
 | `write` | Creates or overwrites a file, making folders as needed. | New files and full rewrites, with a diff to approve. |
 | `edit` | Replaces an exact string. It must be unique unless `all=true`. | Small, reviewable changes. |
 | `glob` | Files matching a pattern, newest first, at most 100. | Finding files quickly. |
-| `grep` | Lines matching a regular expression, at most 50 hits, 5-second limit. | Finding a symbol or string. |
+| `grep` | Lines matching a regular expression in a file or folder, PDFs included, at most 50 hits. A pattern that makes no progress for 5 seconds is stopped; the whole search stops after 30. Binary files are skipped. | Finding a symbol or string. |
 | `ls` | A folder's entries with sizes, at most 50. | Getting your bearings. |
 | `bash` | Runs a shell command (default limit 60 s). Long output keeps its start and end (30,000 characters), followed by the exit code. | Builds, tests, Git, any command-line tool. |
 | `enter_plan_mode` / `exit_plan_mode` | Starts the read-only phase; presents the plan for approval. | Agreeing on an approach first. |
@@ -624,6 +691,8 @@ model:
 - It gets the text, page by page, with a `--- page N of M ---` line before each page. Layout,
   tables and pictures are not kept.
 - Long documents are read in parts: only the pages needed for the lines asked for are extracted.
+- `grep` searches PDFs too. A hit names the page and the line number `read` shows for it, so the
+  model can read on from there.
 - A scanned PDF has no text to read; the model is told so. Show it the pages as images instead.
 - A PDF with a password says so. One encrypted with an empty password opens without asking.
 - Other binary files (images, archives) are named, not dumped as unreadable bytes.
@@ -665,7 +734,7 @@ Long sessions keep working without you trimming the history.
 | Up / Down | Earlier prompts (kept in `~/.wolfgang/tui_prompt_history.jsonl`) |
 | `/` | Command list with completion (Up/Down, Tab or Enter, Esc) |
 | Esc | Close a dialog, or stop the current answer |
-| Ctrl+P | Switch between Normal and Plan; while bypass is on, turn it off |
+| Ctrl+P | Cycle the mode: Approve → Auto → Plan; while bypass is on, back to Approve |
 | Ctrl+T | Pick a model |
 | Ctrl+Y | Pick a connection (only with a provider plugin that has connections) |
 | Ctrl+L | Clear the conversation; like `/clear`, this also ends a private session |

@@ -94,7 +94,8 @@ def test_ctrl_p_never_turns_bypass_on(app_mod, monkeypatch):
     from wolfgang.ui import tui
     calls = []
     fake = type("A", (), {"_plan_enabled": False, "_add_status": lambda s, *a: calls.append(a[0]),
-                          "_refresh_header": lambda s: None})()
+                          "_refresh_header": lambda s: None,
+                          "_switch_mode": tui.WolfgangApp._switch_mode})()
     monkeypatch.setattr(tui.oc, "run_tool", lambda *a, **k: "")
     app_mod.set_bypass_safeguards(False)
     for _ in range(5):
