@@ -187,7 +187,7 @@ allowed_paths   = []        # extra local directories for a catalog whose data i
 ## Multimodal images
 
 Attach images and ask a **vision-capable** model about them — works across every inference
-path (local/OpenAI-compatible and OAA gateways; each gets the right wire format automatically).
+path (local/OpenAI-compatible and [OAA](https://github.com/KellerKev/OAA) gateways; each gets the right wire format automatically).
 
 - **Paste from the clipboard** — `Ctrl+V` or `/paste` grabs the current clipboard image
   (macOS, via `osascript` — terminals don't deliver image bytes through normal paste).

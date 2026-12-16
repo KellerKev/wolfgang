@@ -3,7 +3,7 @@
 Three layers around the agent: user-configurable **hooks** (policy you write), a **podman
 sandbox launcher** (isolation the agent cannot undo), and an encrypted **secret store**
 (credentials that never sit in plaintext configuration). The launcher signs a voucher that
-travels in every attestation, so an OAA gateway can refuse agents that are not sandboxed to its
+travels in every attestation, so an [OAA](https://github.com/KellerKev/OAA) gateway can refuse agents that are not sandboxed to its
 policy.
 
 > **Preview.** The podman sandbox is a preview: profiles, the launcher's command line and the

@@ -1,6 +1,6 @@
 # Guard service: your own AI check, with signed verdicts
 
-The guard service (`wolfgang guard`) runs headless next to a model you host. An OAA gateway reaches
+The guard service (`wolfgang guard`) runs headless next to a model you host. An [OAA](https://github.com/KellerKev/OAA) gateway reaches
 it through your tunnel agent and only accepts what it signs with **your** key:
 
 - **`POST /v1/guard/evaluate`**: your model judges a request. It returns the verdict

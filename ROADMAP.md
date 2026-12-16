@@ -5,7 +5,7 @@ Open work, in rough order of priority. Contributions are welcome; see
 
 ## Packaging and CI
 
-- **The optional layers on PyPI.** The graph memory (zettelkasten-memory) and lakesh are installed
+- **The optional layers on PyPI.** The graph memory ([zettelkasten-memory](https://github.com/KellerKev/zettelkasten-memory)) and lakesh are installed
   from Git today; on PyPI they become extras (`wolfgang-agent[memory]`, `[lakesh]`).
 - **macOS in the CI matrix**, and a coverage report.
 

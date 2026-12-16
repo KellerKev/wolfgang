@@ -1,7 +1,7 @@
 # Working with an OAA gateway
 
 
-An OAA gateway is a governance gateway for AI traffic that implements the
+An [OAA](https://github.com/KellerKev/OAA) gateway is a governance gateway for AI traffic that implements the
 [Open Agent Attestation (OAA)](https://github.com/KellerKev/OAA) specifications; Wolfgang is
 the open reference agent for them. The `X-Malgra-*` header names and the `malgra` backend name are
 protocol identifiers fixed by OAA, not a product requirement.
@@ -141,7 +141,7 @@ or on a trusted host, and pin its key, so raw prompts never cross an untrusted b
 
 ### 3. SMCP — secure tool server
 
-Separately, a gateway can run an **SMCP tool server** (the canonical
+Separately, a gateway can run an **[SMCP](https://github.com/KellerKev/smcp) tool server** (the canonical
 [SMCP](https://github.com/KellerKev/smcp) protocol, version 4.0 or 3,
 `handshake → auth → capability_discovery → tool_invoke`).
 Wolfgang ships a **native SMCP client** — no external checkout needed — so tools hosted

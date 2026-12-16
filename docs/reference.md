@@ -13,7 +13,7 @@
 | **Skills** | `/skill list\|enable\|disable\|mandatory\|knowledge\|run` |
 | **Memory** | `/memory add\|search\|forget\|stats\|backend\|auto\|show` · `/init` |
 | **MCP** | `/mcp list\|tools\|health\|resources\|prompts` |
-| **SMCP** | `/smcp list\|add\|health\|tools\|rm` |
+| **[SMCP](https://github.com/KellerKev/smcp)** | `/smcp list\|add\|health\|tools\|rm` |
 | **Setup** | `/setup` |
 
 ---

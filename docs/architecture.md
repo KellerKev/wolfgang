@@ -36,7 +36,7 @@ flowchart TB
 | `wolfgang/core/registry.py` · `wolfgang/core/executor.py` | Tool registry and the dispatch/permission/plan-mode executor. |
 | `wolfgang/core/permissions.py` · `wolfgang/core/context.py` | Permission store; context-window budgeting + history compaction. |
 | `wolfgang/core/mcp.py` · `wolfgang/core/skills.py` | MCP client (http/sse/stdio); skill manifest loading. |
-| `wolfgang/plugins/malgra/` · `wolfgang/plugins/smcp_native/` · `wolfgang/plugins/smcp_transport/` · `wolfgang/plugins/xaa/` | OAA gateway channel, attestations and receipts, native SMCP client/transport, Cross-App-Access tokens. |
+| `wolfgang/plugins/malgra/` · `wolfgang/plugins/smcp_native/` · `wolfgang/plugins/smcp_transport/` · `wolfgang/plugins/xaa/` | [OAA](https://github.com/KellerKev/OAA) gateway channel, attestations and receipts, native [SMCP](https://github.com/KellerKev/smcp) client/transport, Cross-App-Access tokens. |
 | `wolfgang/plugins/openai_compat/` · `wolfgang/plugins/ollama/` · `wolfgang/plugins/anthropic/` | OpenAI-compatible engine + thin transport plugins. Hosted providers are droppable plugins. |
 | `wolfgang/plugins/zettel_memory/` · `wolfgang/engine/memory.py` · `wolfgang/plugins/code_rag/` | Graph memory + flat-memory I/O; codebase RAG (semantic code search). |
 | `wolfgang/plugins/ctx_tasks/` · `wolfgang/engine/skill_knowledge.py` | Task/todo management; skill knowledge indexing. |

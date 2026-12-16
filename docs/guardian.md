@@ -21,7 +21,7 @@ guard = "local-coder"             # the guard model — never the default/hosted
   API keys to stable placeholders (`jane@acme.com` → `[EMAIL_1]`) in tool results, your
   prompts, and recalled memory. Deterministic regex tier always runs; the optional LLM tier
   (names/addresses/orgs) runs **only when the guard model is on a private transport**
-  (local or behind an OAA gateway) — otherwise it stays regex-only and never sends your data to a remote
+  (local or behind an [OAA](https://github.com/KellerKev/OAA) gateway) — otherwise it stays regex-only and never sends your data to a remote
   model. `/guard pii map` resolves placeholders locally; masking counts (never values) ride
   the gateway attestation.
 - **Read-only mode** (`/guard readonly on`) denies `write`/`edit`, external tools and

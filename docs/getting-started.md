@@ -31,7 +31,7 @@ pixi run start                      # or: pixi run cli
 
 New releases: see [updates](updates.md).
 
-An OAA gateway in front of your models: `wolfgang provider add oaa-gateway <gateway URL>`
+An [OAA](https://github.com/KellerKev/OAA) gateway in front of your models: `wolfgang provider add oaa-gateway <gateway URL>`
 ([details](gateway.md#connect-in-one-command)).
 
 ### Working on your own project

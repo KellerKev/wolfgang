@@ -9,7 +9,7 @@ Please report security issues privately, never in a public issue:
 - or the contact page at [kevinkeller.org/contact](https://kevinkeller.org/contact/).
 
 Include reproduction steps and the affected version. Reports are acknowledged, and a fix is
-prepared before any public disclosure. Issues in the Open Agent Attestation (OAA) specifications
+prepared before any public disclosure. Issues in the [Open Agent Attestation (OAA)](https://github.com/KellerKev/OAA) specifications
 themselves go through the same channels.
 
 ## Supported versions
@@ -96,7 +96,7 @@ what the agent does without you; none of them makes an approved action safe.
 - **Plugins.** Anything in `wolfgang/plugins/<name>/`, modules named in `[plugins]`/`[providers] modules`,
   and, only if you opt in with `use_entry_points`, installed packages registered to the
   `wolfgang.*` entry-point groups run as part of Wolfgang at start, without signing or an allowlist.
-- **An external SMCP client** is imported from a path someone named (a server's `smcp_path`,
+- **An external [SMCP](https://github.com/KellerKev/smcp) client** is imported from a path someone named (a server's `smcp_path`,
   `[smcp] path` or `SMCP_PATH`), and runs with the agent's privileges. No directory is searched
   implicitly. Wolfgang's own SMCP implementation (`wolfgang/plugins/smcp_native`) needs none of this.
 - **User hooks** run the commands you configure. They are policy you write, not a boundary: a hook
