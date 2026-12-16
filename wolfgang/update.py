@@ -124,17 +124,17 @@ def _v(s: str):
     return Version(s)
 
 
-def is_newer(candidate: str | None, current: str = __version__) -> bool:
+def is_newer(candidate: str | None, current: str | None = None) -> bool:
     try:
-        return bool(candidate) and _v(candidate) > _v(current)
+        return bool(candidate) and _v(candidate) > _v(current or __version__)
     except Exception:
         return False
 
 
-def is_patch_of(candidate: str, current: str = __version__) -> bool:
+def is_patch_of(candidate: str, current: str | None = None) -> bool:
     """True for a later release with the same major and minor version (0.1.0 -> 0.1.3)."""
     try:
-        a, b = _v(candidate), _v(current)
+        a, b = _v(candidate), _v(current or __version__)
     except Exception:
         return False
     return (not a.is_prerelease and a.release[:2] == b.release[:2] and a > b)

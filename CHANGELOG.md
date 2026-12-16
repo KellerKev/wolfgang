@@ -4,7 +4,7 @@ All notable changes to Wolfgang are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to
 adopt [Semantic Versioning](https://semver.org/) from its first tagged release.
 
-## Unreleased
+## [0.1.1] — 2026-12-16
 
 ### Added
 
@@ -52,8 +52,8 @@ adopt [Semantic Versioning](https://semver.org/) from its first tagged release.
 
 ## [0.1.0] — first public release
 
-The first public release of Wolfgang, the reference agent for Open Agent Attestation (OAA). The
-release date is set when the version is tagged.
+The first public release of Wolfgang, the reference agent for Open Agent Attestation (OAA),
+published on 2026-12-16.
 
 ### Installing and updating
 - **On PyPI as `wolfgang-agent`**, with one command, `wolfgang` (`uv tool install wolfgang-agent`).
