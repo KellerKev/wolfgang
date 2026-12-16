@@ -369,8 +369,10 @@ def memory_add(text: str, scope: str = "global") -> str:
     return _memory.memory_add(WOLFGANG_HOME, text)
 
 
-def memory_write_tool(**kwargs) -> str:
-    """Tool wrapper for the LLM to save a durable note to memory."""
+def memory_write_tool(args: dict | None = None, **kwargs) -> str:
+    """Tool wrapper for the LLM to save a durable note to memory. The tool registry calls it with
+    the arguments as one dict, like every other tool; keyword arguments still work."""
+    kwargs = {**(args or {}), **kwargs}
     text = (kwargs.get("text") or "").strip()
     if not text:
         return "error: text is required"
@@ -652,6 +654,47 @@ def set_approval_handler(fn):
     """
     global _approval_handler
     _approval_handler = fn
+
+
+_REPL_APPROVAL_LOCK = threading.Lock()
+
+
+def _repl_approval_handler(tool_name, tool_args, permission_keys):
+    """Ask on the terminal before a gated tool runs (the plain REPL, `--no-tui`). One question at a
+    time even when tools run in parallel; no terminal to ask on means no."""
+    if not sys.stdin or not sys.stdin.isatty():
+        return "deny"
+    args = dict(tool_args or {})
+    keys = [k for k in (permission_keys or []) if isinstance(k, dict)]
+    once_only = tool_name == "lakesh_query" and any(k.get("reads_files") for k in keys)
+    if tool_name == "bash":
+        what = str(args.get("command") or args.get("cmd") or "").strip() or json.dumps(args)
+    elif tool_name in ("read", "write", "edit"):
+        what = str(args.get("path") or args.get("file_path") or "")
+    elif tool_name == "lakesh_query":
+        what = str(args.get("sql") or args.get("query") or "").strip()
+    else:
+        what = ", ".join(f"{k}={v}" for k, v in args.items())
+    with _REPL_APPROVAL_LOCK:
+        print(f"\n{YELLOW}{BOLD}Approve {tool_name}:{RESET} {what[:2000]}")
+        if tool_name in ("write", "edit"):
+            try:
+                diff = compute_tool_diff(tool_name, args)
+                if diff:
+                    print(diff[:4000])
+            except Exception:
+                pass
+        if once_only:
+            prompt, choices = "[y] allow this once · [n] deny", {"y": "allow_once"}
+        else:
+            prompt = "[y] once · [s] for this session · [a] always (saved) · [n] deny"
+            choices = {"y": "allow_once", "s": "allow_session", "a": "allow_always"}
+        try:
+            answer = input(f"{DIM}{prompt}{RESET} > ").strip().lower()[:1]
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return "deny"
+    return choices.get(answer, "deny")
 
 
 def set_plan_ui_handler(fn):
@@ -2236,7 +2279,8 @@ def run_setup(ask=None):
         "No local Ollama detected. To run fully local: install Ollama, "
         "`ollama serve`, `ollama pull qwen2.5-coder`, then "
         "`/custom add local http://localhost:11434/v1 qwen2.5-coder`. "
-        "For OpenAI/Anthropic and hosted backends, use `/custom add <name> <endpoint> [model_id]`."
+        "For a hosted provider (OpenAI, Anthropic, Gemini, Mistral, OpenRouter, ...), use "
+        "`/provider add <name>`; `/provider list` shows them all."
     )
 
 
@@ -2247,7 +2291,8 @@ def show_custom_models():
 
     if not custom:
         print(f"\n{YELLOW}No custom models registered.{RESET}")
-        print(f"{DIM}Add one with: /custom add <name> <endpoint_url>{RESET}\n")
+        print(f"{DIM}Add one with: /provider add <name> (hosted or local), or "
+              f"/custom add <name> <endpoint_url> [model_id] (a keyless endpoint){RESET}\n")
         return
 
     print(f"\n{BOLD}Custom Models:{RESET}\n")
@@ -2559,9 +2604,10 @@ def _sensitive_target(path) -> str | None:
 
 def _control_file_target(path) -> str | None:
     """A label if `path` is one of Wolfgang's own control files: the approvals, hooks, tool and
-    sandbox definitions, the system prompt and the pinned SMCP keys. The agent's write and edit
-    tools refuse them even with approval, so a prompt injection cannot widen the agent's own
-    grants, add a hook or re-pin a server key. Edit them yourself."""
+    sandbox definitions, the system prompt, the pinned SMCP keys and the gateway receipts kept
+    as evidence. The agent's write and edit tools refuse them even with approval, so a prompt
+    injection cannot widen the agent's own grants, add a hook, re-pin a server key or rewrite the
+    receipts an audit relies on. Edit them yourself."""
     try:
         rp = Path(str(path)).expanduser().resolve()
     except Exception:
@@ -2575,7 +2621,7 @@ def _control_file_target(path) -> str | None:
         wh = Path(WOLFGANG_HOME).expanduser().absolute()
     for rel in ("extensions", "hooks", "sandboxes", "skills", "plugins", "system_prompt.md",
                 "smcp_server_keys.json", "malgra_keys.json", "config.toml", "secrets", "guard",
-                "sandbox"):
+                "sandbox", "receipts.jsonl"):
         frag = wh / rel
         if rp == frag or frag in rp.parents:
             return f"{frag}"
@@ -5676,9 +5722,11 @@ def print_help():
   /role     - set <name> <model> | unset <name> | run <name> <task…>
   /orchestrate - Toggle orchestrator mode: top-level agent runs on the
               'orchestrator' role's model and delegates via role-tagged subagents (on|off)
-  /custom   - List custom (self-deployed) models
-  /custom add <name> <endpoint> [model_id]
-            - Register a custom model endpoint
+  /provider - list | add <name> [model] | rm <name>: hosted providers,
+              local runtimes and OAA gateways, set up in one step
+  /custom   - List your configured models
+  /custom add <name> <endpoint> [model_id] [--ctx <tokens>]
+            - Register a keyless OpenAI-compatible endpoint (typically local)
   /custom rm <name>
             - Remove a custom model
   /skill list
@@ -5739,29 +5787,57 @@ def project_directory(argv_project, environ=None, cwd=None):
     return None
 
 
+_CLI_EPILOG = """\
+commands:
+  wolfgang provider ...   add a model provider: hosted (openai, anthropic, mistral, openrouter, ...),
+                          a local runtime (ollama, lmstudio, vllm, ...) or an OAA gateway
+  wolfgang secrets ...    the encrypted store for API keys
+  wolfgang sandbox ...    run Wolfgang in a podman sandbox (preview)
+  wolfgang guard ...      run the guard service: your own AI check, on your chosen model
+  wolfgang update         check for a new release and install it
+  wolfgang --version      print the installed version
+
+Each command has its own --help. Inside Wolfgang, /help lists every slash command.
+Documentation: https://github.com/KellerKev/wolfgang/tree/main/docs
+"""
+
+
+def build_arg_parser():
+    """The command line of `wolfgang` itself (the sub-commands are dispatched in cli.py). Used by
+    the plain REPL and, before the terminal UI starts, to answer --help and refuse unknown options."""
+    import argparse
+    parser = argparse.ArgumentParser(
+        prog="wolfgang",
+        description="Wolfgang: a security- and privacy-first coding agent for your terminal. "
+                    "Works with hosted, self-hosted and local models, and with OAA gateways.",
+        epilog=_CLI_EPILOG, formatter_class=argparse.RawDescriptionHelpFormatter)
+    # Used by provider plugins that offer named connections; hidden from --help without one.
+    parser.add_argument("--rest-apis", "--legacy", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("-c", "--connection", type=str, help=argparse.SUPPRESS)
+    parser.add_argument("-m", "--model", type=str, metavar="NAME",
+                       help="Start with this model (a name from /m) for this run; model roles are off")
+    parser.add_argument("-C", "--project", type=str, metavar="DIR",
+                       help="Work in this directory (default: the directory Wolfgang was started from)")
+    parser.add_argument("--no-tui", action="store_true",
+                       help="Use the plain line-by-line REPL instead of the terminal UI")
+    parser.add_argument("--bypass", "--yolo", action="store_true",
+                       help="Approve every tool call without asking, for this run (like /bypass)")
+    parser.add_argument("--auto-discover", nargs="?", const="", default=None,
+                       metavar="URL",
+                       help="List the models of an OpenAI-compatible server (llama.cpp, vLLM, "
+                            "LM Studio) and use them this run. Pass the URL the first time; "
+                            "afterwards the saved endpoints are used.")
+    from wolfgang import __version__ as _v
+    parser.add_argument("--version", action="version", version=f"wolfgang {_v}")
+    _PLUGIN_HOST.apply_cli_arg_setup(parser)
+    return parser
+
+
 def main():
     global USE_REST_API_FLAG
     global MODEL, _wolfgang_config, _api_mode_auto_set
 
-    # Parse CLI arguments
-    import argparse
-    parser = argparse.ArgumentParser(description="wolfgang - a lightweight, open agentic coding assistant for your terminal")
-    # Used by provider plugins that offer named connections; hidden from --help without one.
-    parser.add_argument("--rest-apis", "--legacy", action="store_true", help=argparse.SUPPRESS)
-    parser.add_argument("-c", "--connection", type=str, help=argparse.SUPPRESS)
-    parser.add_argument("-m", "--model", type=str, help="Model to use")
-    parser.add_argument("-C", "--project", type=str, metavar="DIR",
-                       help="Work in this directory (default: the directory Wolfgang was started from)")
-    parser.add_argument("--no-tui", action="store_true",
-                       help="Use classic CLI mode instead of Textual TUI")
-    parser.add_argument("--bypass", "--yolo", action="store_true",
-                       help="Bypass edit/write/bash confirmation safeguards (like /bypass in TUI)")
-    parser.add_argument("--auto-discover", nargs="?", const="", default=None,
-                       help="Discover models from an OpenAI-compatible endpoint (e.g. a llama.cpp "
-                            "router) into the [[auto_discovered_models]] config block and use them "
-                            "this session. Pass a URL the first time; bare flag reuses saved endpoints.")
-    _PLUGIN_HOST.apply_cli_arg_setup(parser)
-    args = parser.parse_args()
+    args = build_arg_parser().parse_args()
 
     # Apply CLI arguments
     if args.rest_apis:
@@ -5781,6 +5857,9 @@ def main():
         print(f"{RED}{BOLD}⚠ A persisted 'bypass' flag was found and has been cleared.{RESET} "
               f"{YELLOW}Bypass is session-only now — run /bypass (or pass --bypass) to enable it.{RESET}")
     _PLUGIN_HOST.apply_post_args(args)
+    if _approval_handler is None:
+        # The plain REPL asks on the terminal; without it every gated tool would be denied.
+        set_approval_handler(_repl_approval_handler)
 
     # Unlock the secret store up front if any config references it, so the
     # passphrase prompt happens once at startup rather than mid-session.
@@ -5952,7 +6031,7 @@ def main():
                     print(f"{DIM}Usage: /verify on|off|run|set <cmd>{RESET}")
                 continue
             if user_input in ("/skill", "/skills"):
-                print(f"{DIM}Use: /skill list | /skill enable|disable|mandatory <name> | /skill run <name> | /skill autoload on|off{RESET}")
+                print(f"{DIM}Use: /skill list | /skill enable|disable|mandatory <name> | /skill run <name> [task…] | /skill autoload on|off{RESET}")
                 continue
 
             if user_input == "/skill autoload" or user_input.startswith("/skill autoload "):
@@ -6013,6 +6092,24 @@ def main():
                         print(f"{GREEN}✓ Indexed {n} knowledge entries for '{nm}'{RESET}")
                         for e in backend.list(f"skill:{nm}", limit=20):
                             print(f"  {DIM}• {e['content'].splitlines()[0][:70]}{RESET}")
+                continue
+            if user_input == "/skill run" or user_input.startswith("/skill run "):
+                # /skill run <name> <task…>: the skill as a sub-agent limited to its
+                # allowed-tools; /skill run <name> alone shows its instructions.
+                rest = user_input[len("/skill run"):].strip().split(None, 1)
+                if not rest:
+                    print(f"{YELLOW}Usage: /skill run <name> [task…]{RESET}")
+                    continue
+                args = {"command": rest[0]}
+                if len(rest) > 1 and rest[1].strip():
+                    args["prompt"] = rest[1].strip()
+                    print(f"{DIM}↳ running skill '{rest[0]}' as a sub-agent…{RESET}")
+                try:
+                    print(run_tool("skill", args))
+                except Exception as e:
+                    print(f"{YELLOW}error: {type(e).__name__}: {e}{RESET}")
+                if "prompt" not in args:
+                    print(f"{DIM}Run it on a task: /skill run {rest[0]} <task…>{RESET}")
                 continue
 
             if user_input == "/mcp":
@@ -6637,6 +6734,9 @@ def run() -> None:
     """Start Wolfgang: the terminal UI, or the plain REPL with --no-tui (`wolfgang`,
     `python -m wolfgang`). Sub-commands (guard, sandbox, update, ...) are dispatched in cli.py."""
     global USE_REST_API_FLAG, MODEL
+    # The full parser first: it answers --help and stops on an unknown option, which would
+    # otherwise be ignored while the terminal UI opens.
+    build_arg_parser().parse_args()
     # Quick pre-parse for --no-tui before full main() parsing
     import argparse as _ap
     _pre = _ap.ArgumentParser(add_help=False)

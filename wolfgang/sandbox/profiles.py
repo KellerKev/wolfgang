@@ -17,7 +17,7 @@ except ImportError:  # pragma: no cover - py<3.11
     import tomli as tomllib  # type: ignore
 
 NETWORK_MODES = ("none", "proxy", "open")
-PROXY_IMPLS = ("bundled", "malgra")
+PROXY_IMPLS = ("bundled",)   # the only egress proxy wired up
 
 DEFAULTS = {
     "name": "",
@@ -84,7 +84,7 @@ def validate(profile: dict) -> list[str]:
     if net.get("mode") not in NETWORK_MODES:
         errors.append(f"network.mode: must be one of {NETWORK_MODES}")
     if net.get("proxy_impl") not in PROXY_IMPLS:
-        errors.append(f"network.proxy_impl: must be one of {PROXY_IMPLS}")
+        errors.append(f"network.proxy_impl: must be \"bundled\" (the only egress proxy wired up)")
     if net.get("mode") != "proxy" and net.get("egress_allow"):
         errors.append("network.egress_allow: only meaningful with network.mode = 'proxy'")
     for spec in net.get("publish", []):

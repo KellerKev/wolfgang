@@ -15,7 +15,7 @@ def normalize_openai_base(endpoint: str) -> str:
         return ""
     if e.endswith("/chat/completions"):
         e = e[: -len("/chat/completions")]
-    if not e.endswith("/v1"):
+    if not e.endswith("/v1") and not e.endswith("/openai"):
         e = e + "/v1"
     return e
 

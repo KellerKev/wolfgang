@@ -1,19 +1,29 @@
 # Getting started and models
 
-## Quick start
+This page takes you from installing Wolfgang to a working model: a hosted provider, a model on
+your own machine or servers, or an OAA gateway. All three are equally supported, and you can use
+several at once.
 
-Requires Python 3.12 or later.
+## Install
+
+Requires Python 3.12 or later on Linux or macOS. [uv](https://docs.astral.sh/uv/) fetches a
+suitable Python for you; pipx works too.
 
 ```bash
 uv tool install wolfgang-agent      # or: pipx install wolfgang-agent
-
-wolfgang                            # the terminal UI
-wolfgang --no-tui                   # …or the plain REPL
+wolfgang --help                     # options and subcommands
+wolfgang --version
 ```
 
 The package is `wolfgang-agent` (the name `wolfgang` on PyPI belongs to another project); the
-command is `wolfgang`. Two optional layers are not on PyPI and are added to the same environment
-when wanted: the graph memory and lakesh.
+command is `wolfgang`. New releases: see [updates](updates.md).
+
+Two optional layers are not on PyPI. Add them to the same environment when you want them:
+
+- **Graph memory** ([Zettelkasten memory](https://github.com/KellerKev/zettelkasten-memory),
+  private, linked long-term memory for agents): notes the agent links and recalls across
+  sessions, and the `/index` code search.
+- **lakesh**: read-only SQL over lakehouses and databases (Iceberg, DuckLake, DuckDB, files).
 
 ```bash
 uv tool install wolfgang-agent \
@@ -21,162 +31,262 @@ uv tool install wolfgang-agent \
   --with "lakesh @ git+https://github.com/KellerKev/lakesh.git"
 ```
 
-From a checkout instead (for working on Wolfgang, with [pixi](https://pixi.sh)):
+To work on Wolfgang itself, use a checkout with [pixi](https://pixi.sh) (see
+[CONTRIBUTING.md](../CONTRIBUTING.md)):
 
 ```bash
 git clone https://github.com/KellerKev/wolfgang.git && cd wolfgang
 pixi install
-pixi run start                      # or: pixi run cli
+pixi run start                      # the terminal UI; `pixi run cli` for the plain REPL
 ```
 
-New releases: see [updates](updates.md).
-
-An [OAA](https://github.com/KellerKev/OAA) gateway in front of your models: `wolfgang provider add oaa-gateway <gateway URL>`
-([details](gateway.md#connect-in-one-command)).
-
-### Working on your own project
+## Start Wolfgang on a project
 
 Wolfgang works in the directory it is started from:
 
 ```bash
 cd ~/code/my-project
-wolfgang
+wolfgang                            # the terminal UI
+wolfgang --no-tui                   # the plain REPL (line-based, scriptable)
 ```
 
-or name the project directly: `wolfgang --project ~/code/my-project` (`-C` for short).
+or name the project: `wolfgang --project ~/code/my-project` (`-C` for short). From a checkout,
+`pixi run --manifest-path ~/wolfgang/pixi.toml start` started inside a project works on that
+project.
 
-### A local model in 30 seconds
+Pick a model with `/m` (Ctrl+T in the terminal UI) and type a task in plain words. Before a file
+is written or a command run, Wolfgang shows the change or the command and asks. `/help` lists
+the commands; the [reference](reference.md) lists everything.
+
+`wolfgang -m <model>` starts with a given model for one run without changing your default.
+
+## Choose your models
+
+| Way | Good for | First step |
+|---|---|---|
+| **Hosted provider** | The strongest models with no hardware of your own | `wolfgang provider add openai` (or `anthropic`, `gemini`, `mistral`, `groq`, `openrouter`, …) |
+| **Local or self-hosted** | Keeping data on your machine or network; no per-token cost | Start Ollama, LM Studio, vLLM, llama.cpp or MLX; Wolfgang finds Ollama by itself |
+| **OAA gateway** | One place that checks, masks, routes and records every request, with signed evidence | `wolfgang provider add oaa-gateway <gateway URL>` |
+
+Each model you add becomes a `[[custom_models]]` entry in `~/.wolfgang/config.toml`. When no
+usable model is selected yet, the first one added becomes the current model. Switch any time
+with `/m`. The privacy controls ([Guardian](guardian.md)) decide which turns may go where;
+turn them on whichever models you use.
+
+### Hosted providers (`/provider`)
+
+A **preset** adds a provider in one step: it lists the provider's chat models live, writes the
+`[[custom_models]]` entries with sensible settings, and refers to the API key as
+`${secret:NAME}`, never as plain text.
 
 ```bash
-# 1. Run a model locally (example: Ollama)
-ollama run qwen2.5-coder
+wolfgang provider list                     # every preset, grouped
+wolfgang provider add openai               # adds a chat model from the provider's list
+wolfgang provider add anthropic <model>    # name a model id to choose it
+wolfgang provider rm openai                # remove the preset's models (the key is kept)
 ```
 
+Inside Wolfgang the same commands start with a slash: `/provider list`, `/provider add …`,
+`/provider rm …`. In the plain REPL, `/provider add` without a model offers a list to pick from.
+
+| Preset | Provider | API key variable | Group |
+|---|---|---|---|
+| `openai` | OpenAI | `OPENAI_API_KEY` | Hosted |
+| `anthropic` | Anthropic | `ANTHROPIC_API_KEY` | Hosted |
+| `gemini` | Google Gemini (OpenAI-compatible endpoint) | `GEMINI_API_KEY` | Hosted |
+| `groq` | Groq | `GROQ_API_KEY` | Hosted |
+| `openrouter` | OpenRouter (one key, many models) | `OPENROUTER_API_KEY` | Hosted |
+| `huggingface` | Hugging Face Inference Providers | `HF_TOKEN` | Hosted |
+| `mistral` | Mistral La Plateforme (France) | `MISTRAL_API_KEY` | EU-hosted |
+| `scaleway` | Scaleway Generative APIs (France) | `SCW_SECRET_KEY` | EU-hosted |
+| `nebius` | Nebius AI Studio (EU data centres) | `NEBIUS_API_KEY` | EU-hosted |
+
+`/provider list` groups the presets as Local runtimes · EU-hosted · OAA gateways · Hosted. The
+EU-hosted tag is information for those who need EU residency, not a requirement.
+
+**API keys.** A key is looked up in the environment first (`export OPENAI_API_KEY=…` needs no
+store at all), then in Wolfgang's encrypted secret store.
+
+- `wolfgang provider add …` in a shell asks for a missing key and stores it. The first time, it
+  also asks for a passphrase that protects the store.
+- In the terminal UI, `/provider add` does not ask: export the key or run
+  `wolfgang secrets set OPENAI_API_KEY` first.
+- With keys in the store, Wolfgang asks for the store's passphrase once at start. To skip the
+  prompt, set `WOLFGANG_SECRETS_PASSPHRASE` or `WOLFGANG_SECRETS_KEY_FILE`, or put a keyfile at
+  `~/.config/wolfgang/secrets.key` (see [SANDBOX.md](SANDBOX.md), "Secrets").
+- Scripts can pipe the key in: `echo "$KEY" | wolfgang provider add openrouter --key-stdin`
+  (with `WOLFGANG_SECRETS_PASSPHRASE` or `WOLFGANG_SECRETS_KEY_FILE` set, as there is no one to
+  ask). Keys are never taken as a command-line argument.
+
+**Any other OpenAI-compatible API** needs no preset: add a `[[custom_models]]` entry (see
+[Model backends](#model-backends)) and store its key with `wolfgang secrets set NAME`.
+
+### Local and self-hosted models
+
+**Ollama, found automatically.** With Ollama running and nothing configured yet, Wolfgang asks
+on first start which of its models to use; `/setup` repeats this at any time.
+
+```bash
+ollama pull qwen2.5-coder           # with the Ollama app or `ollama serve` running
+wolfgang                            # first start: pick the model when asked
+```
+
+**Other runtimes.** Presets probe the usual port, list the loaded models and add them:
+
+| Preset | Runtime | Default endpoint |
+|---|---|---|
+| `ollama` | Ollama | `http://localhost:11434/v1` |
+| `lmstudio` | LM Studio | `http://localhost:1234/v1` |
+| `vllm` | vLLM | `http://localhost:8000/v1` |
+| `llamacpp` | llama.cpp (`llama-server`) | `http://localhost:8080/v1` |
+| `mlx` | MLX (`mlx_lm.server`) | `http://localhost:8080/v1` |
+
+```bash
+wolfgang provider add vllm                          # the default endpoint
+wolfgang provider add llamacpp my-model http://localhost:8081/v1  # another port
+```
+
+The presets print setup hints where a runtime needs one: Ollama's default context of 4096 tokens
+truncates agent prompts silently; llama.cpp needs `--jinja` for tool calls; vLLM needs
+`--enable-auto-tool-choice`. The MLX entry has tool calling off; set `tools = true` if your
+`mlx_lm` supports it.
+
+**A server on another host.** Give the preset its address:
+`wolfgang provider add vllm <model> http://gpu-box:8000/v1`. The entry is written with
+`backend = "local"`, so no key is asked for. An entry you write by hand for a server that is not
+on this machine needs `backend = "ollama"` (or `"local"`) or an `api_key`; otherwise requests
+stop with "Could not get auth for this endpoint". To let triage treat it as private, add
+`private = true` ([Guardian](guardian.md)).
+
+**By hand.** `/custom add <name> <endpoint> [model_id] [--ctx <tokens>]` registers a keyless
+OpenAI-compatible endpoint, typically a local one:
+
 ```text
-# 2. Inside Wolfgang, register it and make it the default
-/custom add local-coder http://localhost:11434/v1 qwen2.5-coder
+/custom add local-coder http://localhost:11434/v1 qwen2.5-coder --ctx 32768
 /m            # pick "local-coder"
 ```
 
-The header should read `🐺 Wolfgang · local · local-coder …`. No cloud connection is
-required. On first run with nothing configured, Wolfgang auto-detects a running Ollama
-and walks you through it — rerun anytime with `/setup`.
+In the terminal UI the header then reads `🐺 Wolfgang · local-coder [Ollama/local]`. `--ctx` is the model's context
+window; it sizes history compaction so requests fit. `/custom list` and `/custom rm <name>`
+manage the entries. `/custom add` always writes `backend = "openai"`; for keyed or other
+backends use a preset or edit `config.toml`.
 
-### Auto-discovering local models (`--auto-discover`)
-
-Running a server that exposes **many** models behind one OpenAI-compatible endpoint —
-e.g. a **llama.cpp router** (`llama-server --models-preset …`), vLLM, or LM Studio?
-Discover them all in one shot:
+**Many models behind one endpoint (`--auto-discover`).** If one server offers many models
+(llama.cpp in router mode, vLLM, LM Studio), `--auto-discover` lists them all:
 
 ```bash
 wolfgang --auto-discover http://localhost:8092/v1   # first time: pass the URL
-wolfgang --auto-discover                            # later: reuses saved endpoint(s)
+wolfgang --auto-discover                            # later: the saved endpoint(s)
 ```
 
-This queries the endpoint's `/v1/models` and writes a dedicated **`[[auto_discovered_models]]`**
-block to `~/.wolfgang/config.toml` (each entry carries honored `temperature` / `max_tokens`
-starting points). Those models are loaded **only while the `--auto-discover` flag is set** —
-without it, Wolfgang uses just your regular `[[custom_models]]`. Copy any entry into
-`[[custom_models]]` to keep it permanently. Nothing is hardcoded; the endpoint is whatever
-you pass (and is remembered under `[auto_discover]`).
+This queries `/v1/models` on every saved endpoint (a new URL is added to the saved ones under
+`[auto_discover] endpoints`) and rewrites the `[[auto_discovered_models]]` block in
+`config.toml`; each entry starts with `temperature = 0.7` and `max_tokens = 8192`. Those models
+are loaded **only while `--auto-discover` is given**; copy an entry into `[[custom_models]]` to
+keep it. A discovered embedding model (e.g. `nomic-embed-text`) is recorded too, and graph memory
+uses it while `--auto-discover` is active. To use it permanently, set it in `[memory]`
+(`embedding_provider = "openai-compat"`, `embedding_base_url`, `embedding_model`) or, in the
+plain REPL, run `/memory provider openai-compat http://localhost:8092/v1 nomic-embed-text`.
 
-The discovered **embedding** model (e.g. `nomic-embed-text`) is recorded too, so graph
-memory uses real embeddings via the router while `--auto-discover` is active — or wire it
-explicitly: `/memory provider openai-compat http://localhost:8092/v1 nomic-embed-text`.
+### OAA gateways
 
----
+```bash
+wolfgang provider add oaa-gateway https://gateway.example \
+  --agent-id my-agent --agent-key ~/.wolfgang/agent.key
+```
+
+This pins the gateway's instance key (receipts are then checked against it), stores the
+gateway's API key, and adds every chat model the gateway lists. `--agent-id` and `--agent-key`
+add the identity that signs each request's attestation (`jwt_sub`, `jwt_key_file`, and
+`jwt_alg = "RS256"`; `--jwt-alg` changes the algorithm). `--keys-url URL` compares the pinned
+key with the one the operator publishes. Details: [Working with an OAA gateway](gateway.md).
 
 ## Model backends
 
-Every backend is registered as a `[[custom_models]]` entry in `~/.wolfgang/config.toml`
-(or via `/custom add`). The backend is auto-classified from the endpoint and the
-`backend` field.
+The `backend` field tells Wolfgang how to talk to an endpoint. Requests use the OpenAI chat
+completions format: they go to `<endpoint>/chat/completions`, with `/v1` inserted when the
+endpoint does not end in it (gateways: exactly `<endpoint>/chat/completions`).
 
-| Backend | `backend =` | Cloud account? | Tool calling |
-|---------|-------------|----------------|--------------|
-| **Local** (Ollama / LM Studio / vLLM) | `ollama` (or omit) | No | Yes |
-| **OpenAI-compatible** | `openai` | No | Yes |
-| **Anthropic-compatible** | `anthropic` | No | Yes |
-| **[OAA gateway](gateway.md)** (secure proxy) | `malgra` | No | Yes |
+| Backend | `backend =` | Needs | Tool calling |
+|---|---|---|---|
+| Hosted OpenAI-compatible API (OpenAI, Gemini, Groq, Mistral, OpenRouter, …) | `openai` (the default) | the provider's API key | yes |
+| Anthropic | `anthropic` | an Anthropic API key | yes |
+| Local or self-hosted server (Ollama, LM Studio, vLLM, llama.cpp, MLX) | `ollama` or `local` (may be omitted for an endpoint on this machine) | nothing | yes (MLX preset: off) |
+| [OAA gateway](gateway.md) | `malgra` (the backend id for any OAA gateway) | the gateway's API key or an agent identity | yes |
 
 ```toml
-# Local (Ollama / LM Studio / vLLM)
-[[custom_models]]
-name     = "local-coder"
-endpoint = "http://localhost:11434/v1"
-backend  = "ollama"
-model_id = "qwen2.5-coder"
-
-# OpenAI-compatible
+# A hosted provider (OpenAI)
 [[custom_models]]
 name     = "gpt"
 endpoint = "https://api.openai.com/v1"
 backend  = "openai"
-model_id = "gpt-4o"
-api_key  = "sk-…"
+model_id = "<an OpenAI model id>"
+api_key  = "${secret:OPENAI_API_KEY}"      # wolfgang secrets set OPENAI_API_KEY
 
-# Anthropic-compatible
+# Anthropic
 [[custom_models]]
 name     = "claude"
 endpoint = "https://api.anthropic.com"
 backend  = "anthropic"
-model_id = "<a current Claude model id>"
+model_id = "<an Anthropic model id>"
 api_key  = "${secret:ANTHROPIC_API_KEY}"   # wolfgang secrets set ANTHROPIC_API_KEY
+
+# A local server
+[[custom_models]]
+name           = "local-coder"
+endpoint       = "http://localhost:11434/v1"
+backend        = "ollama"
+model_id       = "qwen2.5-coder"
+context_window = 32768
 ```
 
-Hosted backends are added as provider plugins: a Python module installed next to Wolfgang and
-named in `[plugins] modules` (in a checkout, a folder in `wolfgang/plugins/`); each brings its own
-auth and tools. Switch models any time with `/m`, or set the `MODEL` env var.
+`${secret:NAME}` reads `NAME` from the environment, else from the encrypted store. Put a key in
+the store with `wolfgang secrets set NAME`; `wolfgang secrets import` moves plain-text keys out of
+an existing `config.toml`.
 
-### Provider presets (`/provider`)
+### `[[custom_models]]` fields
 
-Skip the hand-written TOML: `/provider add <name>` onboards a provider in one step —
-API key into the **encrypted secret store** (config only ever holds `${secret:NAME}`
-references), models discovered live from the provider, `[[custom_models]]` entries
-written with best-practice params.
+| Field | Meaning |
+|---|---|
+| `name` | What you call the model in Wolfgang (`/m`, `[roles]`, `-m`) |
+| `endpoint` | Base URL of the API (e.g. `https://api.openai.com/v1`) |
+| `backend` | `openai` (default) · `anthropic` · `ollama`/`local` · `malgra` (OAA gateway) |
+| `model_id` | The provider's model id |
+| `api_key` | The key, always as `${secret:NAME}` |
+| `context_window` | The model's context window in tokens; sizes history compaction |
+| `temperature`, `max_tokens` | Generation settings (defaults 0.7 and 8192) |
+| `tools` | `false` switches tool calling off for a model that cannot do it |
+| `extra_headers` | Extra request headers, e.g. `{ X-Title = "Wolfgang" }` |
+| `private` | `true` lets triage send private turns to this model; `false` never ([Guardian](guardian.md)) |
+| `preset` | Written by `/provider add`, so `/provider rm` can find the entries |
+| `secure`, `malgra_*`, `jwt_*`, `handshake_secret`, `accept_guard_hosted` | OAA gateway settings ([gateway.md](gateway.md)) |
 
-```
-/provider list                     # catalog, grouped: Local / EU-hosted / Hosted
-/provider add openrouter           # one key → hundreds of models (aggregator)
-/provider add mistral              # EU-hosted: Mistral (FR), scaleway (FR), nebius (EU)
-/provider add ollama               # local runtimes: ollama, lmstudio, vllm, llamacpp, mlx
-/provider rm openrouter            # remove the preset's models (secret is kept)
-```
+Backends with their own sign-in (named connections, token exchange) come as provider plugins: a
+Python module named in `[plugins] modules`. Ordinary hosted APIs need none.
 
-- **Keys**: resolved env-first (`export OPENROUTER_API_KEY=…` works with no store at all),
-  else the encrypted store; the CLI prompts once and stores it. Keys are never written to
-  `config.toml` in plaintext.
-- **EU sovereignty**: `mistral`, `scaleway`, `nebius` are tagged EU-hosted in
-  `/provider list` — pair them with local runtimes for a fully European or fully
-  on-device stack.
-- **Local runtimes** get actionable setup hints: Ollama's silent 4096 `num_ctx`
-  truncation, llama.cpp's `--jinja` for tool calls, vLLM's `--enable-auto-tool-choice`.
-- Scriptable: `wolfgang provider add openrouter qwen/qwen3-coder-plus --key-stdin`.
-- Presets carry `endpoint`/`backend`/`api_key`/`extra_headers` only. A hosted
-  [OAA gateway](gateway.md#hosted-gateway-api-key-bearer--your-own-attestation-key) also needs
-  the attestation key fields (`jwt_key_file`/`jwt_sub`), so it is written by hand as a
-  `[[custom_models]]` entry rather than via `/provider add`.
+## Model roles and orchestrator (`[roles]`, `/orchestrate`)
 
-### Model roles & orchestrator (`[roles]`, `/orchestrate`)
-
-Route different work to different models — a big model for architecture, a local one
-for code, a small one for summaries. Off by default; zero config change for existing
-setups.
+Roles send different work to different models: a large model for design, a fast or local one for
+code, a cheap one for summaries. Off by default; nothing changes until you map a role.
 
 ```toml
-[roles]                       # values are [[custom_models]] names
-architect  = "mistral-large"  # design/planning subagents
-coder      = "local-coder"    # implementation subagents
-reviewer   = "gpt-oss-120b"   # verification subagents
-summarizer = "small-fast"     # history compaction (a cheap model saves real money)
-orchestrator = "big-model"    # top-level model in orchestrator mode
+[roles]                         # values are [[custom_models]] names
+architect    = "claude"         # design and planning sub-agents
+coder        = "local-coder"    # implementation sub-agents
+reviewer     = "gpt"            # verification sub-agents
+summarizer   = "small-fast"     # history compaction (a cheap model saves money)
+orchestrator = "claude"         # top-level model in orchestrator mode
+guard        = "local-coder"    # local guard model: PII pass, triage, prompt-guard confirmation
+private      = "local-coder"    # serves turns triage marks private
 ```
 
-- `/roles`, `/role set <name> <model>`, `/role run <name> <task…>` (one-shot sub-agent).
-- The model can delegate itself: `subagent(role="architect", prompt=…)` — the role changes
-  **only the model**, never the tool set or the permission gates, and the result carries an
-  auditable `[subagent … · model=…]` header.
-- `/orchestrate on` puts the top-level agent on the `orchestrator` role's model and steers
-  it to decompose work into role-tagged subagents (architect → coder → reviewer).
-- A role pointing at a `malgra` backend keeps the full attested-inference path.
-- The `MODEL` env var pin stays absolute: when set, roles are inert (CI/debugging).
+- `/roles` lists the mapping; `/role set <name> <model>`, `/role unset <name>`;
+  `/role run <name> <task…>` runs a one-shot sub-agent on that role's model.
+- The agent can delegate by itself with its `subagent` tool, naming a role. A role changes
+  **only the model**, never the tool set or the approval gates, and the result carries a
+  `[subagent … · model=…]` header so you can see which model answered.
+- `/orchestrate on` puts the top-level agent on the `orchestrator` model and steers it to split
+  work into role-tagged sub-agents (architect → coder → reviewer).
+- A role pointing at a gateway (`backend = "malgra"`) keeps the full attested path.
+- Pinning one model switches roles off: with `MODEL=…` in the environment or `wolfgang -m …`,
+  roles and orchestrator mode are inert for that run.

@@ -5,7 +5,7 @@
   wolfgang sandbox build [--image IMG]
   wolfgang sandbox list
   wolfgang sandbox show PROFILE
-  wolfgang sandbox keygen               # print launcher public key for malgra
+  wolfgang sandbox keygen               # print the launcher public key, for an OAA gateway
 """
 from __future__ import annotations
 
@@ -203,8 +203,9 @@ def cmd_keygen(_args: argparse.Namespace) -> int:
     pub = voucher_mod.public_key_hex()
     print(f"launcher key: {voucher_mod.launcher_key_path()}")
     print(f"public key (hex): {pub}")
-    print("\nRegister it in malgra.toml:\n"
-          "  [policy.sandbox.launchers.host-1]\n"
+    print("\nRegister this public key with your OAA gateway under the launcher id \"default\"\n"
+          "(every voucher from this launcher names that id). In a gateway configured in TOML:\n"
+          "  [policy.sandbox.launchers.default]\n"
           f"  public_key = \"{pub}\"")
     return 0
 
@@ -237,7 +238,7 @@ def main(argv: list[str] | None = None) -> int:
     p_show.set_defaults(fn=cmd_show)
 
     sub.add_parser("init", help="interactive profile wizard").set_defaults(fn=cmd_init)
-    sub.add_parser("keygen", help="print the launcher public key (for malgra)").set_defaults(fn=cmd_keygen)
+    sub.add_parser("keygen", help="print the launcher public key (for an OAA gateway)").set_defaults(fn=cmd_keygen)
 
     # Everything after the first `--` goes to wolfgang unparsed. Split here rather than leave it to
     # argparse: before Python 3.12.7 argparse refuses `run dev --no-interactive -- --no-tui` (the

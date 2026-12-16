@@ -11,6 +11,7 @@ from __future__ import annotations
 import getpass
 import logging
 import re
+from urllib.parse import urlsplit
 
 from wolfgang import app
 
@@ -79,7 +80,11 @@ def _auth_headers(cat: dict) -> dict | None:
     if not cat.get("models_auth_required"):
         return None
     key = secrets.resolve(cat["secret_name"])
-    return {"Authorization": f"Bearer {key}"} if key else None
+    if not key:
+        return None
+    if cat.get("key_header"):   # e.g. Anthropic's x-api-key
+        return {cat["key_header"]: key, **(cat.get("models_headers") or {})}
+    return {"Authorization": f"Bearer {key}", **(cat.get("models_headers") or {})}
 
 
 def _list_hosted_models(cat: dict, ctx) -> list[str]:
@@ -89,8 +94,34 @@ def _list_hosted_models(cat: dict, ctx) -> list[str]:
     except Exception:
         models = []
     if not models:
-        ctx.status("couldn't list models from the provider — using recommended defaults", "warning")
-    return [m for m in models if not _EMBED_RE.search(m)]
+        if cat.get("recommended"):
+            ctx.status("couldn't list models from the provider — using recommended defaults", "warning")
+        else:
+            ctx.status("couldn't list models from the provider — name one: "
+                       f"/provider add {cat.get('_id', '<name>')} <model id>", "warning")
+    return _chat_models(cat, models)
+
+
+def _version_key(model_id: str) -> tuple:
+    """Newest-looking first: higher version numbers, then full models before mini/nano/lite."""
+    nums = tuple(-int(n) for n in re.findall(r"\d+", model_id)[:4])
+    small = 1 if re.search(r"mini|nano|lite|small|tiny", model_id, re.IGNORECASE) else 0
+    return (small, nums, model_id)
+
+
+def _chat_models(cat: dict, models: list[str]) -> list[str]:
+    """The chat models of a live listing, in the order the picker offers them: a preset's
+    `strip_prefix` removed, embedding/rerank and the preset's `exclude` pattern dropped, and the
+    ids matching its `prefer` pattern first, newest-looking first."""
+    prefix = cat.get("strip_prefix") or ""
+    ids = [m[len(prefix):] if prefix and m.startswith(prefix) else m for m in models]
+    exclude = re.compile(cat["exclude"], re.IGNORECASE) if cat.get("exclude") else None
+    ids = [m for m in ids if m and not _EMBED_RE.search(m) and not (exclude and exclude.search(m))]
+    if cat.get("prefer"):
+        prefer = re.compile(cat["prefer"])
+        first = sorted((m for m in ids if prefer.search(m)), key=_version_key)
+        ids = first + [m for m in ids if not prefer.search(m)]
+    return ids
 
 
 def _probe_local(cat: dict) -> bool:
@@ -357,7 +388,7 @@ def add_provider(name: str, ctx, *, model: str | None = None, entry_name: str | 
             rec = {r["model_id"]: r for r in (cat.get("recommended") or [])}
             picks = [dict(rec.get(model, {"model_id": model}))]
         else:
-            picks = _pick_model(cat, _list_hosted_models(cat, ctx), ctx, yes=yes)
+            picks = _pick_model(cat, _list_hosted_models(dict(cat, _id=preset_id), ctx), ctx, yes=yes)
         if not picks:
             ctx.status("no model chosen — nothing added", "warning")
             return
@@ -375,7 +406,12 @@ def add_provider(name: str, ctx, *, model: str | None = None, entry_name: str | 
         if not picks:
             ctx.status("no models found on the server — load/pull one and retry", "warning")
             return
-        names = _write_entries(preset_id, cat, picks, with_key=False,
+        # A local runtime on another machine (a GPU box on the LAN) is still a keyless local
+        # server: `backend = "local"` keeps it on the no-auth local transport, where "openai"
+        # would ask for an API key it does not have.
+        host = (urlsplit(base).hostname or "").strip("[]")
+        wcat = cat if (host in _LOOPBACK or cat["backend"] != "openai") else dict(cat, backend="local")
+        names = _write_entries(preset_id, wcat, picks, with_key=False,
                                entry_name=entry_name, endpoint=base)
 
     for n in names:
@@ -389,7 +425,12 @@ def add_provider(name: str, ctx, *, model: str | None = None, entry_name: str | 
     if (cat.get("hints") or {}).get("post_add"):
         ctx.status(cat["hints"]["post_add"], "warning")
 
-    if names and not yes and not getattr(ctx, "tui_active", False):
+    if names and not _current_model_usable():
+        # Nothing usable selected yet (a fresh install, or the shell command, which never asks):
+        # the new model becomes the current one.
+        app.set_current_model(names[0])
+        ctx.status(f"✓ model set to {names[0]} (switch any time with /m)", "success")
+    elif names and not yes and not getattr(ctx, "tui_active", False):
         try:
             if (input(f"Switch to '{names[0]}' now? [Y/n] ").strip().lower() or "y") == "y":
                 app.set_current_model(names[0])

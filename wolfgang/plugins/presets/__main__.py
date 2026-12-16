@@ -1,15 +1,18 @@
-"""Scripting CLI for provider presets (mirrors ``wolfgang secrets``).
+"""wolfgang provider: set up a model provider in one step (the same as /provider inside Wolfgang).
 
     wolfgang provider list [--offline] [--json]
-    wolfgang provider add openrouter [model] [--name N] [--key-stdin]
-    wolfgang provider add ollama [model] [http://host:11434/v1]
+    wolfgang provider add <hosted> [model] [--name N] [--key-stdin]
+        hosted: openai, anthropic, gemini, groq, mistral, scaleway, nebius, openrouter, huggingface
+    wolfgang provider add <local> [model] [http://host:port/v1]
+        local: ollama, lmstudio, vllm, llamacpp, mlx
     wolfgang provider add oaa-gateway https://gateway.example [model] [--keys-url URL]
-                                      [--agent-id ID --agent-key FILE] [--key-stdin]
-    wolfgang provider rm openrouter
+        [--agent-id ID --agent-key FILE [--jwt-alg RS256]] [--key-stdin]
+    wolfgang provider rm <name>
 
-API keys are never taken as argv (shell history / ps exposure): they come from
-the env var, the encrypted store, an interactive prompt, or ``--key-stdin``.
-Headless store writes use WOLFGANG_SECRETS_PASSPHRASE / WOLFGANG_SECRETS_KEY_FILE.
+API keys are never taken as command-line arguments (they would land in your shell history):
+they come from the environment variable the provider uses (e.g. OPENAI_API_KEY), the encrypted
+store (wolfgang secrets set NAME), a prompt, or --key-stdin. To write to the store without a
+prompt, set WOLFGANG_SECRETS_PASSPHRASE or WOLFGANG_SECRETS_KEY_FILE.
 """
 from __future__ import annotations
 

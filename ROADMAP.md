@@ -20,7 +20,8 @@ Open work, in rough order of priority. Contributions are welcome; see
 
 ## Code health
 
-- **Tests for the terminal UI** (`wolfgang/ui/tui.py`).
+- **More tests for the terminal UI** (`wolfgang/ui/tui.py`); one headless test exists
+  (`tests/test_tui_commands.py`).
 - **Split `app.py`** along its natural seams: configuration, routing, the tool registry, slash
   commands.
 - **Review broad exception handlers** on the sandbox, secrets and approval paths, so that a failure

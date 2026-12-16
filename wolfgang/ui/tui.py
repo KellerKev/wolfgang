@@ -706,7 +706,7 @@ SLASH_COMMANDS: list[tuple[str, str]] = [
     ("/skill disable <name>", "Disable a skill"),
     ("/skill mandatory <name>", "Make a skill always-on"),
     ("/skill knowledge <name>", "Index/list a skill's knowledge base"),
-    ("/skill run <name>", "Run a skill as a sub-agent"),
+    ("/skill run <name> [task…]", "Run a skill on a task as a sub-agent (no task: show it)"),
     ("/mcp list", "List MCP servers"),
     ("/mcp tools [server]", "List MCP tools"),
     ("/mcp health", "Health-check MCP servers"),
@@ -1840,7 +1840,7 @@ class WolfgangApp(App):
             msg = AssistantMessageWidget()
 
             self._add_to_messages(msg)
-            self.call_later(msg.update_content, "Use `/skill list`, `/skill enable|disable|mandatory <name>`, `/skill run <name>`, or `/skill autoload on|off`.")
+            self.call_later(msg.update_content, "Use `/skill list`, `/skill enable|disable|mandatory <name>`, `/skill run <name> [task…]`, or `/skill autoload on|off`.")
             return
 
         if cmd_lower == "/skill autoload" or cmd_lower.startswith("/skill autoload "):
@@ -1900,17 +1900,38 @@ class WolfgangApp(App):
             return
 
         if cmd_lower.startswith("/skill run "):
-            skill_name = cmd[len("/skill run "):].strip()
-            msg = AssistantMessageWidget()
-            self._add_to_messages(msg)
+            # /skill run <name> <task…>: the skill runs as a sub-agent limited to its
+            # allowed-tools; /skill run <name> alone shows its instructions.
+            rest = cmd[len("/skill run "):].strip().split(None, 1)
+            skill_name = rest[0] if rest else ""
+            task = rest[1].strip() if len(rest) > 1 else ""
             if not skill_name:
-                self.call_later(msg.update_content, "Usage: `/skill run <name>`")
+                msg = AssistantMessageWidget()
+                self._add_to_messages(msg)
+                self.call_later(msg.update_content, "Usage: `/skill run <name> [task…]`")
                 return
-            try:
-                content = oc.run_tool("skill", {"command": skill_name})
-            except Exception as e:
-                content = f"error: {type(e).__name__}: {e}"
-            self.call_later(msg.update_content, f"```\n{content}\n```")
+            if not task:
+                msg = AssistantMessageWidget()
+                self._add_to_messages(msg)
+                try:
+                    content = oc.run_tool("skill", {"command": skill_name})
+                except Exception as e:
+                    content = f"error: {type(e).__name__}: {e}"
+                self.call_later(msg.update_content, f"```\n{content}\n```\n\nRun it on a task: "
+                                                    f"`/skill run {skill_name} <task…>`")
+                return
+            self._add_status(f"↳ running skill '{skill_name}' as a sub-agent…")
+
+            def _run_skill() -> None:
+                try:
+                    out = oc.run_tool("skill", {"command": skill_name, "prompt": task})
+                except Exception as e:
+                    out = f"error: {type(e).__name__}: {e}"
+                msg = AssistantMessageWidget()
+                self.call_from_thread(self._add_to_messages, msg)
+                self.call_from_thread(msg.update_content, out)
+
+            threading.Thread(target=_run_skill, daemon=True).start()
             return
 
         if cmd_lower == "/mcp":
@@ -2893,6 +2914,8 @@ class WolfgangApp(App):
 
     def action_clear_chat(self) -> None:
         self._messages.clear()
+        oc._guardian_session_reset()  # like /clear: the conversation is gone, so is its privacy state
+        self._refresh_header()
         try:
             container = self.query_one("#messages", Vertical)
             container.remove_children()

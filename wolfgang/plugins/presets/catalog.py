@@ -56,6 +56,83 @@ CATALOG = {
         "tools": True,
     },
 
+    # ---------------- hosted: model makers and inference clouds ----------------
+    # No fixed model list for providers whose line-up changes every few months: the live
+    # /models listing is used (chat models only, newest first), and any id can be named.
+    "openai": {
+        "display": "OpenAI",
+        "kind": "hosted",
+        "endpoint": "https://api.openai.com/v1",
+        "backend": "openai",
+        "key_env": "OPENAI_API_KEY",
+        "secret_name": "OPENAI_API_KEY",
+        "key_url": "https://platform.openai.com/api-keys",
+        "models_auth_required": True,
+        "recommended": [],
+        "prefer": r"^(?:gpt-|o\d)",
+        "exclude": (r"(?:^|[-_/.])(?:tts|whisper|dall-e|davinci|babbage|embedding|moderation|"
+                    r"realtime|audio|transcribe|image|search|sora|computer-use|instruct)(?:$|[-_/.])"),
+        "residency": None,
+        "notes": "OpenAI's own API. Models are listed live from your account.",
+        "tools": True,
+    },
+    "anthropic": {
+        "display": "Anthropic",
+        "kind": "hosted",
+        "endpoint": "https://api.anthropic.com",
+        "backend": "anthropic",
+        "key_env": "ANTHROPIC_API_KEY",
+        "secret_name": "ANTHROPIC_API_KEY",
+        "key_url": "https://console.anthropic.com/settings/keys",
+        "models_auth_required": True,
+        # Anthropic lists models with its own key header.
+        "key_header": "x-api-key",
+        "models_headers": {"anthropic-version": "2023-06-01"},
+        "recommended": [
+            {"model_id": "claude-sonnet-5-5", "context_window": 200000},
+            {"model_id": "claude-opus-5-5", "context_window": 200000},
+            {"model_id": "claude-haiku-5-5", "context_window": 200000},
+        ],
+        "prefer": r"^claude-",
+        "residency": None,
+        "notes": "Claude models, through Anthropic's OpenAI-compatible API.",
+        "tools": True,
+    },
+    "gemini": {
+        "display": "Google Gemini",
+        "kind": "hosted",
+        "endpoint": "https://generativelanguage.googleapis.com/v1beta/openai",
+        "backend": "openai",
+        "key_env": "GEMINI_API_KEY",
+        "secret_name": "GEMINI_API_KEY",
+        "key_url": "https://aistudio.google.com/apikey",
+        "models_auth_required": True,
+        "recommended": [],
+        "strip_prefix": "models/",
+        "prefer": r"^gemini-",
+        "exclude": r"embedding|imagen|veo|aqa|tts|image|live|audio|learnlm|gemma",
+        "residency": None,
+        "notes": "Gemini models, through Google's OpenAI-compatible endpoint.",
+        "tools": True,
+    },
+    "groq": {
+        "display": "Groq",
+        "kind": "hosted",
+        "endpoint": "https://api.groq.com/openai/v1",
+        "backend": "openai",
+        "key_env": "GROQ_API_KEY",
+        "secret_name": "GROQ_API_KEY",
+        "key_url": "https://console.groq.com/keys",
+        "models_auth_required": True,
+        "recommended": [
+            {"model_id": "openai/gpt-oss-120b", "context_window": 131072},
+        ],
+        "exclude": r"whisper|guard|tts|playai|distil",
+        "residency": None,
+        "notes": "Fast inference of open-weight models.",
+        "tools": True,
+    },
+
     # ---------------- hosted: EU ----------------
     "mistral": {
         "display": "Mistral La Plateforme",

@@ -42,6 +42,12 @@ def main(argv: list[str] | None = None) -> int:
     if argv and argv[0] in ("guard", "sandbox", "secrets", "provider", "update"):
         rc = _subcommand(argv[0], argv[1:])
         return int(rc or 0)
+    if argv and argv[0] == "help":
+        argv = ["--help"]
+    if any(a in ("-h", "--help") for a in argv):
+        from wolfgang import app
+        app.build_arg_parser().print_help()
+        return 0
     # Before anything of Wolfgang's loads: a verified patch release ([update] auto = "patch")
     # replaces this process; then the daily check runs in the background (wolfgang/update.py).
     try:

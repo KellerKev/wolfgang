@@ -349,6 +349,21 @@ def cached_instance_pubkey(host: str) -> Optional[str]:
     return _norm_hex(known) if known else None
 
 
+def pinned_instance_pubkey(host: str) -> Optional[str]:
+    """The instance key to check `host`'s evidence with: one pinned in config.toml
+    (`malgra_instance_pubkey` on a model of that gateway, as `provider add oaa-gateway` writes
+    it), else the key trusted on first use. None when neither is known."""
+    try:
+        from wolfgang import app
+        for cm in app.get_custom_models():
+            if (cm.get("malgra_instance_pubkey") and str(cm.get("backend") or "") == "malgra"
+                    and _host_of(str(cm.get("endpoint") or "")) == host):
+                return _norm_hex(str(cm["malgra_instance_pubkey"]))
+    except Exception:
+        pass
+    return cached_instance_pubkey(host)
+
+
 _warned_unverified_receipt: set = set()
 
 # Gateways that, in this session, sent a turn Wolfgang had marked private on to a frontier model:
@@ -1501,7 +1516,7 @@ def _cmd_receipts(args, ctx) -> None:
             else:
                 i += 1
         if not pubkey and host:
-            pubkey = cached_instance_pubkey(host) or ""
+            pubkey = pinned_instance_pubkey(host) or ""
         if not pubkey:
             ctx.status("give the gateway's instance key: --pubkey <hex> (or --host <h> for a pinned one)", "error")
             return
@@ -1566,7 +1581,7 @@ def _cmd_receipts_posture(parts, ctx) -> None:
         else:
             i += 1
     if not pubkey and host:
-        pubkey = cached_instance_pubkey(host) or ""
+        pubkey = pinned_instance_pubkey(host) or ""
     if not pubkey:
         ctx.status("give the gateway's instance key: --pubkey <hex> (or --host <h> for a pinned one)", "error")
         return

@@ -34,7 +34,9 @@ def call_openai_compatible(messages, system_prompt, stream_callback=None, cancel
     # We append /chat/completions if not already there
     if endpoint.endswith("/chat/completions"):
         url = endpoint
-    elif endpoint.endswith("/v1"):
+    elif endpoint.endswith("/v1") or endpoint.endswith("/openai"):
+        # "/openai": a provider's OpenAI-compatible base under its own versioned path, e.g.
+        # Google's https://generativelanguage.googleapis.com/v1beta/openai.
         url = f"{endpoint}/chat/completions"
     else:
         url = f"{endpoint}/v1/chat/completions"
@@ -75,18 +77,23 @@ def call_openai_compatible(messages, system_prompt, stream_callback=None, cancel
     # Convert messages to OpenAI format (standard messages array)
     api_messages = []
 
-    # Auto-load REQUIRED skills on the first user message and inject into system prompt.
+    # Auto-load skills into the system prompt: the mandatory ones, plus those whose triggers match
+    # the conversation's first user message or its latest one (so a skill asked for later in a
+    # conversation loads too, and one asked for at the start stays loaded).
     required_skill_blobs: list[str] = []
     try:
-        first_user = next((m for m in messages if m.get("role") == "user"), None)
-        if first_user:
-            c = first_user.get("content")
+        def _text_of(m) -> str:
+            c = m.get("content")
             if isinstance(c, list):
-                first_text = "\n".join([str(b.get("text") or "") for b in c if isinstance(b, dict) and b.get("type") == "text"]).strip()
-            else:
-                first_text = str(c or "").strip()
-            for sdef in app._select_required_skills(first_text):
-                body = app._skill_reminder_body(sdef, first_text)
+                return "\n".join(str(b.get("text") or "") for b in c
+                                 if isinstance(b, dict) and b.get("type") == "text").strip()
+            return str(c or "").strip()
+        user_texts = [t for t in (_text_of(m) for m in messages if m.get("role") == "user") if t]
+        if user_texts:
+            first_text, last_text = user_texts[0], user_texts[-1]
+            match_text = first_text if first_text == last_text else f"{first_text}\n{last_text}"
+            for sdef in app._select_required_skills(match_text):
+                body = app._skill_reminder_body(sdef, last_text)
                 if body:
                     required_skill_blobs.append(body)
     except Exception:

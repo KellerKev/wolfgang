@@ -4,6 +4,52 @@ All notable changes to Wolfgang are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to
 adopt [Semantic Versioning](https://semver.org/) from its first tagged release.
 
+## Unreleased
+
+### Added
+
+- One-step setup for the large cloud providers: `/provider add openai`, `anthropic`, `gemini`
+  and `groq` (also `wolfgang provider add …`). Their models come from the provider's live model
+  list, chat models only and newest first; any model id can be named.
+- `wolfgang --help` (also `-h` and `wolfgang help`) lists the options and the commands.
+- `/skill run <name> <task…>` runs a skill on a task as a sub-agent limited to the skill's
+  allowed tools, in the terminal UI and in the plain REPL; without a task it shows the skill.
+
+### Changed
+
+- An unknown command-line option stops with an error instead of being ignored.
+- Skills are auto-loaded when their triggers match the conversation's first or latest message
+  (before, only the first).
+- `/setup` and the `/custom` help point to `/provider add` for hosted providers;
+  `/custom add` is for keyless endpoints.
+- The kept gateway receipts (`~/.wolfgang/receipts.jsonl`) are a control file: the agent's
+  write and edit tools refuse them.
+- The documentation was reviewed against the code and rewritten where it was wrong, stale or
+  incomplete; hosted providers, self-hosted and local models are described as equal choices.
+
+### Fixed
+
+- `/receipts audit --host` and `/receipts posture --host` also use a gateway key pinned in
+  config.toml (as `provider add oaa-gateway` writes it), not only one learnt on first use.
+- `wolfgang sandbox keygen` names the launcher id the vouchers carry (`default`).
+- The sandbox wizard no longer offers, and profile validation refuses, a proxy implementation
+  that is not wired up.
+- `wolfgang guard init` on an existing key says so instead of failing with a traceback.
+- Ctrl+L in the terminal UI ends a private session, as `/clear` does.
+- A provider whose OpenAI-compatible API sits under its own versioned path (Google's
+  `…/v1beta/openai`) is called at the right address.
+- Tests no longer write to the developer's real `~/.wolfgang/wolfgang.log`.
+- A local runtime preset pointed at another machine (`wolfgang provider add vllm <model>
+  http://gpu-box:8000/v1`) is written as a keyless local server, instead of an entry that asks
+  for an API key.
+- `wolfgang provider add …` from a shell makes the new model the current one when no usable
+  model is selected yet, as the gateway preset already did.
+- The `memory_write` tool works: the model's calls to save a note failed with a `TypeError`
+  since 0.1.0.
+- The plain REPL (`--no-tui`) asks before a gated tool runs (allow once, for the session,
+  always, or deny), as the terminal UI does; before, every write, edit and command not granted
+  already was denied without asking.
+
 ## [0.1.0] — first public release
 
 The first public release of Wolfgang, the reference agent for Open Agent Attestation (OAA). The

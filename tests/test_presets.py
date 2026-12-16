@@ -44,12 +44,14 @@ def test_catalog_entries_have_required_fields():
             continue
         assert cat["kind"] in ("hosted", "local"), pid
         assert cat["display"] and cat["endpoint"], pid
-        assert cat["backend"] in ("openai", "ollama"), pid
+        assert cat["backend"] in ("openai", "ollama", "anthropic"), pid
         if cat["kind"] == "hosted":
             assert cat["endpoint"].startswith("https://"), pid
             assert cat["key_env"] and cat["secret_name"] and cat["key_url"], pid
             assert "models_auth_required" in cat, pid
-            assert cat.get("recommended"), pid
+            # A fixed suggestion, or (for line-ups that change every few months) the live
+            # listing, ordered by the preset's `prefer` pattern.
+            assert cat.get("recommended") or cat.get("prefer"), pid
         else:
             assert cat["probe"].startswith("http://localhost"), pid
             assert cat["hints"]["unreachable"], pid

@@ -1,7 +1,7 @@
 # Contributing to Wolfgang
 
 Thanks for your interest in improving Wolfgang. This guide covers the dev setup,
-how the code is organized, and what a good change looks like.
+how the code is organised, and what a good change looks like.
 
 ## Security issues
 
@@ -21,6 +21,9 @@ pixi run test      # full offline suite
 pixi run start     # launch the TUI (python -m wolfgang)
 ```
 
+Other tasks: `pixi run cli` (the plain REPL), `pixi run smoke` (a quick import check) and
+`pixi run oaa-sync <OAA checkout>` (refresh the vendored OAA verifier and test vectors).
+
 The code is the `wolfgang` package (`wolfgang/`); `pyproject.toml` builds the PyPI package
 `wolfgang-agent` (`uv build`), and `.github/workflows/publish.yml` publishes a `v*` tag.
 
@@ -32,25 +35,28 @@ pixi run pytest tests/test_roles.py -q # one module
 ```
 
 The suite runs **fully offline**: no model calls and no network. `tests/conftest.py`
-redirects `WOLFGANG_HOME` to a temporary directory, so your real `~/.wolfgang` is
-never touched. New tests must keep that property — mock HTTP (see
+gives every run its own Wolfgang home, configuration folder and log, so your real
+`~/.wolfgang` and secret-store keyfile are never touched. New tests must keep that property — mock HTTP (see
 `tests/test_autodiscover.py`) and inference (`monkeypatch` `app.route_inference`,
 see `tests/test_roles.py`).
 
 CI (`.github/workflows/ci.yml`) runs a syntax check, an import check and the test suite
 with a locked lockfile, a linter (ruff's critical rules) and a dependency vulnerability scan on
-every push and pull request.
+every push to `main` and every pull request.
 
 ## Code layout
 
 | Path | What lives there |
 |------|------------------|
+| `wolfgang/cli.py` | The `wolfgang` command: options and subcommands |
 | `wolfgang/app.py` | Harness core: config, tool registry/executor wiring, slash commands, routing |
 | `wolfgang/ui/tui.py` | Textual TUI |
 | `wolfgang/core/` | Plugin host, permissions, hooks, secrets, MCP client, executor |
 | `wolfgang/engine/` | Provider abstraction (`providers/`), memory, retry, tool schemas |
 | `wolfgang/plugins/` | Drop-in plugins, auto-discovered and import-guarded |
 | `wolfgang/sandbox/` | Podman sandbox launcher and voucher signing |
+| `wolfgang/guard/` | The guard service (`wolfgang guard`) |
+| `wolfgang/update.py` | The update notice and verified installs (`wolfgang update`) |
 | `wolfgang/skills/` | Bundled skills (`SKILL.md` + optional knowledge files) |
 | `tests/` | Offline pytest suite |
 
@@ -83,7 +89,9 @@ missing optional dependency must never break startup.
 
 1. Branch from `main`.
 2. Add or update tests; `pixi run test` must pass.
-3. Update `README.md` (and `CHANGELOG.md` under *Unreleased*) for user-visible changes.
+3. For user-visible changes, update the docs they affect (`README.md`, `docs/*.md`; every command,
+   flag and setting is listed in `docs/reference.md`) and add an entry to `CHANGELOG.md` under
+   an `## Unreleased` heading (start one if there is none).
 4. Keep PRs focused — one feature or fix per PR.
 
 ## License

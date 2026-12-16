@@ -52,16 +52,17 @@ def run_wizard() -> int:
             console.print(f"[red]not a directory:[/red] {project}")
 
     # Network
-    console.print("\n[bold]network[/bold] — none: fully air-gapped · proxy: HTTP(S) egress "
-                  "through a filtering proxy with a domain allowlist · open: unrestricted")
+    console.print("\n[bold]network[/bold] — none: fully air-gapped, so no model is reachable · "
+                  "proxy: HTTP(S) only to the domains you allow, e.g. your model provider's API "
+                  "or your gateway · open: unrestricted")
     profile["network"]["mode"] = Prompt.ask("network mode", choices=list(profiles_mod.NETWORK_MODES),
                                             default="none")
     if profile["network"]["mode"] == "proxy":
         profile["network"]["egress_allow"] = _csv(Prompt.ask(
-            "egress allowlist (comma-separated domains, e.g. api.anthropic.com,github.com)",
+            "egress allowlist (comma-separated domains, e.g. api.openai.com,api.anthropic.com,github.com)",
             default=""))
-        profile["network"]["proxy_impl"] = Prompt.ask(
-            "proxy implementation", choices=list(profiles_mod.PROXY_IMPLS), default="bundled")
+        # The bundled egress proxy is the only implementation wired up.
+        profile["network"]["proxy_impl"] = "bundled"
     if profile["network"]["mode"] != "none":
         profile["network"]["publish"] = _csv(Prompt.ask(
             "ingress ports to publish (comma-separated host:container, empty for none)",

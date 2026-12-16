@@ -25,6 +25,8 @@ os.environ["WOLFGANG_HOME"] = tempfile.mkdtemp(prefix="wolfgang-test-home-")
 # ...and its own config folder: the secret store's default keyfile lives under it, and the
 # developer's real one must never unlock a test's store.
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="wolfgang-test-config-")
+# ...and its own log: the log path defaults to ~/.wolfgang/wolfgang.log whatever WOLFGANG_HOME is.
+os.environ["WOLFGANG_LOG"] = os.path.join(os.environ["WOLFGANG_HOME"], "wolfgang.log")
 
 
 @pytest.fixture

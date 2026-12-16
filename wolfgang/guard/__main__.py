@@ -12,7 +12,14 @@ from . import config, server, sign
 def _init(args) -> int:
     d = Path(args.dir).expanduser()
     key_file = d / "guard_key.pem"
-    pub = sign.init_key(key_file)
+    try:
+        pub = sign.init_key(key_file)
+    except FileExistsError:
+        # Re-running init must not replace a key a gateway already knows.
+        print(f"{key_file} already exists: the guard keeps its key, so registrations stay valid.\n"
+              f"Its public key: wolfgang guard pubkey. To start over, move the key away first.",
+              file=sys.stderr)
+        return 1
     cfg_file = d / "guard.toml"
     if not cfg_file.exists():
         cfg_file.write_text(config.EXAMPLE.format(guard_id=args.guard_id, key_file=str(key_file)))
