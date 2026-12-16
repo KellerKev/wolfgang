@@ -4,6 +4,19 @@ All notable changes to Wolfgang are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to
 adopt [Semantic Versioning](https://semver.org/) from its first tagged release.
 
+## Unreleased
+
+### Added
+
+- `read_file` reads PDFs: the text, page by page, with a `--- page N of M ---` line before each
+  page and the usual line numbers, offset and limit. Only the pages a read needs are extracted. A
+  scanned PDF without text, or one with a password, says so. New dependency: `pypdf` (pure Python).
+
+### Fixed
+
+- `read_file` on an image, an archive or another binary file returned unreadable bytes. It now
+  names the file as binary, and for an image points to `/image`.
+
 ## [0.1.4] — 2026-12-16
 
 ### Changed

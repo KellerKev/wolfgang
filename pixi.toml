@@ -28,6 +28,8 @@ pyyaml = ">=6.0.4"
 numpy = ">=2.5.5"
 tokenizers = ">=0.23.3"
 tomli-w = ">=1.2.0"
+# read_file: the text of a PDF.
+pypdf = ">=7.4.0"
 # The test suite runs in the default environment (pixi run test).
 pytest = ">=9.2.0"
 # WebSocket client — required by the optional smcp transport (path-imported).

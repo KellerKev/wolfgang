@@ -2629,6 +2629,89 @@ def _control_file_target(path) -> str | None:
     return None
 
 
+_IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".heic", ".ico")
+_PDF_CACHE: dict = {}       # realpath -> [mtime_ns, size, reader, lines, pages_read]
+_PDF_CACHE_MAX = 4
+
+
+class _PdfLocked(Exception):
+    pass
+
+
+def _file_head(path: str, n: int = 8192) -> bytes:
+    with open(path, "rb") as f:
+        return f.read(n)
+
+
+def _looks_binary(head: bytes) -> bool:
+    """A NUL byte in the first block, and no UTF-16/32 byte order mark: not text."""
+    if head.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return False
+    return b"\x00" in head
+
+
+def _pdf_text_lines(path: str, need: int) -> tuple[list[str], int, int]:
+    """The text of a PDF as lines, a `--- page N of M ---` line before each page. Pages are read
+    only as far as `need` lines require, and the reader is kept, so reading on with an offset does
+    not start again. Returns (lines, pages read, pages in the document)."""
+    st = os.stat(path)
+    key = os.path.realpath(path)
+    hit = _PDF_CACHE.get(key)
+    if not hit or hit[0] != st.st_mtime_ns or hit[1] != st.st_size:
+        from pypdf import PdfReader
+        reader = PdfReader(path)
+        if reader.is_encrypted:
+            try:
+                opened = reader.decrypt("")     # many PDFs are encrypted with an empty password
+            except Exception:
+                opened = 0
+            if not opened:
+                raise _PdfLocked()
+        hit = [st.st_mtime_ns, st.st_size, reader, [], 0]
+        _PDF_CACHE.pop(key, None)
+        while len(_PDF_CACHE) >= _PDF_CACHE_MAX:
+            _PDF_CACHE.pop(next(iter(_PDF_CACHE)))
+        _PDF_CACHE[key] = hit
+    reader, lines = hit[2], hit[3]
+    total = len(reader.pages)
+    while hit[4] < total and len(lines) < need:
+        n = hit[4]
+        try:
+            text = reader.pages[n].extract_text() or ""
+        except Exception as e:  # one damaged page should not lose the rest
+            text = f"[this page could not be read: {e}]"
+        lines.append(f"--- page {n + 1} of {total} ---\n")
+        lines.extend(line + "\n" for line in text.splitlines())
+        hit[4] += 1
+    return lines, hit[4], total
+
+
+def _read_pdf(path: str, args: dict) -> str:
+    offset = max(0, int(args.get("offset") or 0))
+    explicit_limit = args.get("limit")
+    limit = int(explicit_limit) if explicit_limit is not None else _ctx.READ_DEFAULT_MAX_LINES
+    try:
+        lines, read, total = _pdf_text_lines(path, offset + limit + 1)
+    except _PdfLocked:
+        return f"error: {path} is a password-protected PDF; its text cannot be read"
+    except Exception as e:
+        return f"error: could not read the PDF {path}: {e}"
+    if total == 0:
+        return f"{path}: a PDF with no pages"
+    if read == total and not any(line.strip() for line in lines if not line.startswith("--- page ")):
+        return (f"{path}: a PDF of {total} page(s) with no text in it (scanned or made of "
+                f"pictures). Its text could only be read with OCR, or by a vision model shown the "
+                f"pages as images (/image in the terminal UI).")
+    selected = lines[offset:offset + limit]
+    out = (f"[PDF, {total} page(s): the extracted text. Layout, tables and pictures are not kept; "
+           f"page lines are numbered like a text file]\n")
+    out += "".join(f"{offset + idx + 1:4}| {line}" for idx, line in enumerate(selected))
+    if offset + limit < len(lines) or read < total:
+        out += (f"\n… [showing lines {offset + 1}-{offset + len(selected)}, up to page {read} of "
+                f"{total}; re-read with offset/limit for more] …")
+    return out
+
+
 def read_file(args):
     """Read file with line numbers"""
     path = args["path"]
@@ -2638,6 +2721,17 @@ def read_file(args):
                 f"WOLFGANG_ALLOW_SENSITIVE_PATHS=1 to override.")
     if not os.path.isfile(path):
         return f"error: file not found: {path}"
+    try:
+        head = _file_head(path)
+    except Exception as e:
+        return f"error: {e}"
+    if b"%PDF-" in head[:1024]:
+        return _read_pdf(path, args)
+    if _looks_binary(head):
+        hint = (" To show it to the model, attach it in the terminal UI with /image <path>."
+                if path.lower().endswith(_IMAGE_SUFFIXES) else "")
+        return (f"error: {path} is a binary file ({os.path.getsize(path)} bytes), not text; "
+                f"read_file reads text files and PDFs.{hint}")
     try:
         lines = open(path, errors="ignore").readlines()
         offset = args.get("offset", 0)
@@ -3593,7 +3687,7 @@ def lakesh_profiles_tool(args):
 
 TOOLS = {
     "read": (
-        "Read a file with line numbers. Use for viewing file contents.",
+        "Read a file with line numbers. Use for viewing file contents. A PDF gives its text, page by page.",
         {"path": "string", "offset": "integer?", "limit": "integer?"},
         read_file,
     ),

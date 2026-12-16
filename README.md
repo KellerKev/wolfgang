@@ -143,6 +143,7 @@ confirmed. By default the prompt guard flags a suspicious turn for the gateway t
 | **Skills** | Reusable instructions the agent loads when a task matches | `/skill list` · `/skill run <name> <task>` |
 | **MCP and SMCP tools** | Connect tool servers; SMCP adds authentication and encryption to MCP | `~/.wolfgang/extensions/mcp.json` · `/smcp add …` |
 | **Images** | Show the model a screenshot or diagram | `/image <path>` · `/paste` (Ctrl+V) |
+| **PDFs** | Ask about a report, a paper or a manual | name the file; the model reads its text page by page |
 | **Sandboxes** (preview) | Run the agent in a podman container with an egress allowlist | `wolfgang sandbox init` · `wolfgang sandbox run` |
 | **Gateway evidence** | Signed attestations on each request, receipts kept and checked, ledger audits | `wolfgang provider add oaa-gateway <URL>` · `/receipts` |
 | **Guard service** | Your own AI check on your own model, signing its verdicts for a gateway | `wolfgang guard init` |
@@ -220,7 +221,7 @@ assumptions. Any implementation of OAA can serve as the gateway.
 | [Getting started and models](docs/getting-started.md) | installing, hosted providers, local models, gateways, model roles |
 | [Guardian](docs/guardian.md) | personal-data masking, read-only mode, triage, the prompt guard |
 | [Working with an OAA gateway](docs/gateway.md) | encrypted channel, attestations, masking and routing, SMCP |
-| [The agent harness](docs/harness.md) | plan mode, verification, skills, MCP/SMCP tools, memory, lakesh, images |
+| [The agent harness](docs/harness.md) | plan mode, verification, skills, MCP/SMCP tools, memory, lakesh, images, PDFs |
 | [Sandboxes (preview)](docs/SANDBOX.md) | podman profiles, egress allowlists, launcher vouchers, hooks, secrets |
 | [Guard service](docs/guard.md) | your own AI check on your own model, for a gateway |
 | [Reference](docs/reference.md) | every command, flag, setting, environment variable and file |

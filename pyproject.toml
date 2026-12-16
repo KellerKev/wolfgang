@@ -45,6 +45,8 @@ dependencies = [
     # `wolfgang update`: version comparison, and PyPI's signed provenance of a release.
     "packaging>=24.2",
     "pypi-attestations>=0.0.32",
+    # read_file: the text of a PDF.
+    "pypdf>=7.4.0",
 ]
 
 [project.optional-dependencies]

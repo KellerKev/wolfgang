@@ -15,6 +15,7 @@ This page covers:
 - [Code search](#code-search)
 - [Querying lakehouses and databases (lakesh)](#querying-lakehouses--databases-lakesh)
 - [Images](#images)
+- [PDFs](#pdfs)
 - [Long sessions](#long-sessions)
 - [Keyboard and screen](#keyboard-and-screen)
 - [Plugins](#plugins)
@@ -208,7 +209,7 @@ accepted.
 
 | Tool | What it does | Good for |
 |------|--------------|----------|
-| `read` | Shows a file with line numbers. Without `limit` it stops at 2000 lines. | Looking at code without flooding the context. |
+| `read` | Shows a file with line numbers. Without `limit` it stops at 2000 lines. A PDF gives its text page by page; other binary files are named, not shown. | Looking at code or a document without flooding the context. |
 | `write` | Creates or overwrites a file, making folders as needed. | New files and full rewrites, with a diff to approve. |
 | `edit` | Replaces an exact string. It must be unique unless `all=true`. | Small, reviewable changes. |
 | `glob` | Files matching a pattern, newest first, at most 100. | Finding files quickly. |
@@ -612,6 +613,23 @@ Images are a terminal UI feature:
 - Up to 10 images ride with your **next** message. `/images` lists them; `/images clear` empties the
   list. The sent message shows `🖼×N`.
 - An image larger than about 5 MB once encoded is replaced by a note saying so.
+
+---
+
+## PDFs
+
+The model reads a PDF with the `read` tool, like any text file, in every interface and with every
+model:
+
+- It gets the text, page by page, with a `--- page N of M ---` line before each page. Layout,
+  tables and pictures are not kept.
+- Long documents are read in parts: only the pages needed for the lines asked for are extracted.
+- A scanned PDF has no text to read; the model is told so. Show it the pages as images instead.
+- A PDF with a password says so. One encrypted with an empty password opens without asking.
+- Other binary files (images, archives) are named, not dumped as unreadable bytes.
+
+The text of a PDF comes from outside, like a web page: like every tool result, it goes through the
+[content guard](guardian.md#content-guard-tool-output-tool-definitions-and-recalled-memory).
 
 ---
 
