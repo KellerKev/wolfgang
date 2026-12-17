@@ -110,6 +110,7 @@ answers "Unknown command".
 | `/setup` | | Look for a running Ollama and pick one of its models; otherwise explains how to add a model | both |
 | `/init` | | Ask the agent to write `WOLFGANG.md`, the project instructions | both |
 | `/update` | | Show the installed and the newest version; asks the package index every time you run it | both |
+| `/keys` | | Show the terminal UI's keys and how to change them ([`[keys]`](#keys)) | TUI |
 
 ### Models and roles
 
@@ -259,12 +260,21 @@ ordinary hosted APIs do not need them.
 | Up / Down | Previous / next input (on the first or last line); move in the command list |
 | Tab | Accept the highlighted slash command |
 | Esc | Close a panel, or stop the running answer |
-| Ctrl+T | Pick the model |
-| Ctrl+P | Cycle the mode: Approve → Auto → Plan; while bypass is on, back to Approve |
-| Ctrl+L | Clear the conversation (also ends a private session) |
-| Ctrl+V | Attach the image on the clipboard |
-| Ctrl+Alt+C | Copy the selected text or message |
-| Ctrl+D | Quit |
+
+These keys can be changed under [`[keys]`](#keys) (`/keys` shows the ones in effect):
+
+| Key (`[keys]` name) | Action |
+|---|---|
+| Shift+Tab or Ctrl+P (`mode`) | Cycle the mode: Approve → Auto → Plan; while bypass is on, back to Approve |
+| Ctrl+T (`model`) | Pick the model |
+| Ctrl+Y (`connection`) | Pick a connection (only with a provider plugin that has connections) |
+| Ctrl+L (`clear`) | Clear the conversation (also ends a private session) |
+| Ctrl+V (`paste_image`) | Attach the image on the clipboard |
+| Ctrl+Alt+C (`copy`) | Copy the selected text or message |
+| Ctrl+D (`quit`) | Quit |
+
+In the VS Code or VSCodium terminal, Ctrl+P opens the editor's Quick Open and never reaches
+Wolfgang; Shift+Tab does.
 
 **Plain REPL**: Tab completes slash commands; Up/Down recall earlier input; Ctrl+C stops the
 running answer and asks what to do instead; Ctrl+L clears the screen; Ctrl+D quits.
@@ -428,6 +438,34 @@ Read-only SQL over lakehouses and databases ([harness.md](harness.md)).
 | `max_rows` | `1000` | Rows per query (at most 10000) |
 | `harden_engine` | `true` | Switch DuckDB's local file access off after `ATTACH` and lock its settings |
 | `allowed_paths` | `[]` | Local directories a catalogue with data on this machine may read |
+
+### `[keys]`
+
+The terminal UI's keys. Each entry names an action and its key; several keys are comma-separated,
+and `""` leaves an action without a key. Restart Wolfgang after a change; `/keys` shows the keys in
+effect, and a key that is not a key, or that the editor keeps for itself, is reported at start.
+
+```toml
+[keys]
+mode = "f2"              # instead of Shift+Tab / Ctrl+P
+model = "ctrl+t,f3"
+copy = ""                # no key
+```
+
+| Name | Default | Action |
+|---|---|---|
+| `mode` | `"shift+tab,ctrl+p"` | Cycle the mode |
+| `model` | `"ctrl+t"` | Pick the model |
+| `connection` | `"ctrl+y"` | Pick a connection |
+| `clear` | `"ctrl+l"` | Clear the conversation |
+| `quit` | `"ctrl+d"` | Quit |
+| `copy` | `"ctrl+alt+c"` | Copy the selected text or message |
+| `paste_image` | `"ctrl+v"` | Attach the image on the clipboard |
+
+Keys are written like `ctrl+t`, `alt+m`, `ctrl+shift+x`, `shift+tab`, `f2` or `escape`. Editor
+terminals keep some keys for themselves: VS Code and VSCodium take Ctrl+P, Ctrl+Shift+P, F1,
+Ctrl+E, Ctrl+J, Ctrl+Q and Ctrl+\` (and more, see the editor's
+`terminal.integrated.commandsToSkipShell` setting).
 
 ### Other sections
 

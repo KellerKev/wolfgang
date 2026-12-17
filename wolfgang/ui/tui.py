@@ -86,6 +86,7 @@ class CompletionPopup(Static):
 
 # The core lives in app.py; `oc` is the app module (reads/writes hit its globals).
 from wolfgang import app as oc
+from wolfgang.ui import keys as _keys
 
 
 # ---------------------------------------------------------------------------
@@ -679,7 +680,8 @@ SLASH_COMMANDS: list[tuple[str, str]] = [
     ("/model", "Pick model"),
     ("/plan", "Toggle plan mode"),
     ("/auto", "Toggle auto mode (a check approves safe tool calls)"),
-    ("/mode <approve|auto|plan>", "Show or set the mode (Ctrl+P cycles)"),
+    ("/mode <approve|auto|plan>", "Show or set the mode (the mode key cycles them)"),
+    ("/keys", "Show the keys and how to change them"),
     ("/wizard", "Run script wizard (ask_user_question)"),
     ("/bypass", "Bypass safeguards (auto-approve)"),
     ("/safeguards", "Enable safeguards (prompt approvals)"),
@@ -735,16 +737,34 @@ def slash_commands() -> list[tuple[str, str]]:
     return [(c, d) for c, d in SLASH_COMMANDS if c.split()[0] not in _PROVIDER_ONLY]
 
 
-def _keys_hint() -> str:
-    conn = " · Ctrl+Y connection" if oc._provider_present() else ""
-    return f"Ctrl+P mode · Ctrl+T model{conn} · Ctrl+L clear · Ctrl+D quit"
+def _keys_hint(keys: dict[str, str] | None = None) -> str:
+    keys = keys if keys is not None else _keys.configured_keys()[0]
+    parts = [("mode", "mode"), ("model", "model")]
+    if oc._provider_present():
+        parts.append(("connection", "connection"))
+    parts += [("clear", "clear"), ("quit", "quit")]
+    return " · ".join(f"{_keys.first_label(keys, kid)} {word}" for kid, word in parts if keys.get(kid))
+
+
+def _format_keys(keys: dict[str, str]) -> str:
+    """/keys: every action, its keys, and where to change them."""
+    lines = ["**Keys** (change them under `[keys]` in `~/.wolfgang/config.toml`):", ""]
+    for kid, (_default, action, desc) in _keys.KEY_ACTIONS.items():
+        if kid == "connection" and not oc._provider_present():
+            continue
+        shown = " or ".join(_keys.label(k) for k in keys.get(kid, "").split(",") if k) or "no key"
+        lines.append(f"- `{kid}` — {shown}: {desc}")
+    lines += ["", "Esc cancels a running answer; Enter sends; Shift+Enter starts a new line.", "",
+              "Example: `mode = \"f2\"`, `model = \"ctrl+t,f3\"`, `copy = \"\"` (no key). "
+              "Restart Wolfgang after a change."]
+    return "\n".join(lines)
 
 
 def _format_slash_help() -> str:
     lines = ["**Commands:**"]
     for cmd, desc in slash_commands():
         lines.append(f"- `{cmd}` — {desc}")
-    lines.append("\n**Keys:** " + _keys_hint())
+    lines.append("\n**Keys:** " + _keys_hint() + " · `/keys` for all of them")
     return "\n".join(lines)
 
 
@@ -1144,16 +1164,14 @@ class WolfgangApp(App):
     COMMAND_PALETTE_BINDING = "ctrl+shift+p"
     ENABLE_COMMAND_PALETTE = False
 
+    # The keys come from wolfgang/ui/keys.py; [keys] in the config changes them (set_keymap in
+    # on_mount). The mode key has priority so Shift+Tab cycles the mode instead of moving focus.
     BINDINGS = [
-        Binding("ctrl+d", "quit", "Quit", show=True),
-        Binding("ctrl+l", "clear_chat", "Clear", show=True),
-        Binding("ctrl+t", "pick_model", "Model", show=True),
-        Binding("ctrl+y", "pick_connection", "Connection", show=True, priority=True),
-        Binding("ctrl+p", "cycle_mode", "Mode", show=True),
-        Binding("ctrl+alt+c", "copy_selected", "Copy", show=False),
-        Binding("ctrl+v", "paste_image", "Paste image", show=False),
-        Binding("escape", "cancel_or_close", "Cancel", show=False),
-    ]
+        Binding(_keys.KEY_ACTIONS[kid][0], _keys.KEY_ACTIONS[kid][1], kid.replace("_", " ").capitalize(),
+                show=kid not in ("copy", "paste_image"), id=kid,
+                priority=kid in ("mode", "connection"))
+        for kid in _keys.KEY_ACTIONS
+    ] + [Binding("escape", "cancel_or_close", "Cancel", show=False)]
 
     def __init__(self, **kwargs) -> None:
         super().__init__(**kwargs)
@@ -1208,6 +1226,7 @@ class WolfgangApp(App):
     def on_mount(self) -> None:
         self._system_prompt = self._build_session_system_prompt()
         self.query_one("#input", ChatInput).focus()
+        self._apply_keys()
         # Fire session_start user hooks + arrange session_end on exit.
         oc.harness_run_session_start()
         # Register approval handler so wolfgang.run_tool centrally gates tools.
@@ -1227,6 +1246,19 @@ class WolfgangApp(App):
         if _upd:
             self._add_status(_upd, "warning")
         self._init_connection()
+
+    def _apply_keys(self) -> None:
+        """The [keys] table of the config: rebind, and say what could not be used."""
+        keys, warnings = _keys.configured_keys()
+        self._key_map = keys
+        # An action with no key gets a key no terminal sends, so it is simply never triggered.
+        self.set_keymap({kid: (value or f"wolfgang_unbound_{kid}") for kid, value in keys.items()})
+        for w in warnings + _keys.editor_taken_warnings(keys):
+            self._add_status(f"⚠ {w}", "warning")
+        try:
+            self.query_one("#footer-bar", Static).update(self._build_footer_text())
+        except Exception:
+            pass
 
     def _show_splash(self) -> None:
         """Show the wolfgang ASCII art banner."""
@@ -1357,8 +1389,8 @@ class WolfgangApp(App):
         return f" \U0001f43a Wolfgang \u00b7 {conn_label} \u00b7 {display}{tag} \u00b7 {api}{plan_tag}{bypass_tag}{orch_tag}{guard_tag}{pii_tag}{route_tag}{gw_tag}"
 
     def _build_footer_text(self) -> str:
-        conn = " \u00b7 Ctrl+Y connection" if oc._provider_present() else ""
-        return f" Ctrl+P mode \u00b7 Ctrl+T model{conn} \u00b7 Ctrl+L clear \u00b7 Ctrl+D quit \u00b7 Enter send \u00b7 Shift+Enter newline"
+        hint = _keys_hint(getattr(self, "_key_map", None))
+        return f" {hint} \u00b7 Enter send \u00b7 Shift+Enter newline"
 
     def check_action(self, action: str, parameters) -> bool | None:
         # The connection picker exists only with a hosted-backend plugin.
@@ -1504,6 +1536,13 @@ class WolfgangApp(App):
                 pass
             self._show_splash()
             self._add_status("\u2713 Cleared", "success")
+            return
+
+        if cmd_lower == "/keys":
+            msg = AssistantMessageWidget()
+            self._add_to_messages(msg)
+            self.call_later(msg.update_content, _format_keys(getattr(self, "_key_map", None)
+                                                              or _keys.configured_keys()[0]))
             return
 
         if cmd_lower in ("/h", "/help"):
@@ -1713,7 +1752,8 @@ class WolfgangApp(App):
             if len(parts) == 1:
                 m = oc.current_mode()
                 self._add_status(f"Mode: {m.capitalize()} — {oc.MODE_HELP[m]}. "
-                                 f"/mode approve · /mode auto · /mode plan · Ctrl+P cycles", "")
+                                 f"/mode approve · /mode auto · /mode plan · "
+                                 f"{_keys.first_label(getattr(self, '_key_map', {}), 'mode')} cycles", "")
                 return
             if parts[1] not in oc.MODES:
                 self._add_status(f"✗ unknown mode '{parts[1]}': approve, auto or plan", "warning")
@@ -2739,8 +2779,9 @@ class WolfgangApp(App):
     # --- Actions ---
 
     def action_cycle_mode(self) -> None:
-        """Cycle Approve → Auto → Plan → Approve (Ctrl+P). Bypass is never one keypress away: it is
-        turned on only by /bypass or --bypass; Ctrl+P while it is on goes back to Approve."""
+        """Cycle Approve → Auto → Plan → Approve (the mode key, Shift+Tab by default). Bypass is
+        never one keypress away: it is turned on only by /bypass or --bypass; the mode key while it
+        is on goes back to Approve."""
         if getattr(oc, "get_bypass_safeguards", lambda: False)():
             self._switch_mode("approve")
         elif getattr(self, "_plan_enabled", False):

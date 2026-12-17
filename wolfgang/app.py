@@ -6304,7 +6304,9 @@ def main():
                 m = current_mode()
                 print(f"{GREEN}✓ Mode: {m}{RESET} {DIM}— {MODE_HELP[m]}{RESET}")
                 if len(parts) == 1 and parts[0] == "/mode":
-                    print(f"{DIM}  /mode approve · /mode auto · /mode plan (Ctrl+P cycles them in the "
+                    from wolfgang.ui import keys as _keys
+                    _mk = _keys.first_label(_keys.configured_keys()[0], "mode")
+                    print(f"{DIM}  /mode approve · /mode auto · /mode plan ({_mk} cycles them in the "
                           f"terminal UI){RESET}")
                 continue
             if user_input in ("/bypass", "/by") or user_input.startswith("/bypass "):

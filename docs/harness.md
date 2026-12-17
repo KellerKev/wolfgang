@@ -35,8 +35,8 @@ also saves it.
 
 | Control | Command | What it is good for |
 |---------|---------|---------------------|
-| **Modes** | Ctrl+P cycles Approve → Auto → Plan · `/mode approve\|auto\|plan` · `--auto` · `[harness] start_mode` | How much the agent may do without asking. See [Modes: approve, auto and plan](#modes-approve-auto-and-plan). |
-| **Plan mode** | `/plan` (`/p`) · Ctrl+P in the terminal UI | Investigate and agree a plan before any file changes. |
+| **Modes** | Shift+Tab cycles Approve → Auto → Plan · `/mode approve\|auto\|plan` · `--auto` · `[harness] start_mode` | How much the agent may do without asking. See [Modes: approve, auto and plan](#modes-approve-auto-and-plan). |
+| **Plan mode** | `/plan` (`/p`) · Shift+Tab in the terminal UI | Investigate and agree a plan before any file changes. |
 | **Auto plan** | `/autoplan on\|off` (`[harness] auto_plan`, on) | The model is told to enter plan mode by itself for complex or multi-file changes. |
 | **Self-verification** | `/verify on\|off\|run\|set <cmd>` (`verify_enabled`, off) | After edits, runs your tests and hands failures back to the model to fix, a bounded number of times. |
 | **Step cap** | `/maxsteps <N>` (`max_steps`, 25) | Stops a turn after N model steps (request and response rounds; one step can run several tools) and waits for you. |
@@ -58,7 +58,7 @@ first.
 
 - **Blocked in plan mode:** `bash`, `write`, `edit`, `lakesh_query`, every MCP and SMCP tool, and any
   tool a plugin marks as plan-blocked. Searches, memory notes and todos still work.
-- **Entering:** `/plan` toggles it; `/mode plan` and Ctrl+P in the terminal UI get there too. The
+- **Entering:** `/plan` toggles it; `/mode plan` and Shift+Tab in the terminal UI get there too. The
   model can also enter it itself (`enter_plan_mode`), which auto plan encourages.
 - **After the plan:** an approved plan is carried out in the mode you came from, so a plan made from
   auto mode is carried out in auto mode.
@@ -190,7 +190,7 @@ MCP/SMCP tools and lakesh queries. It never answers your saved *Deny* decisions,
 - private-session refusals
 - the never-allowed paths above
 
-`/safeguards`, `/mode approve` or Ctrl+P in the terminal UI turns approvals back on. The header shows `[BYPASS]` while it is active. A sandbox
+`/safeguards`, `/mode approve` or Shift+Tab in the terminal UI turns approvals back on. The header shows `[BYPASS]` while it is active. A sandbox
 profile can refuse bypass ([Sandboxes](SANDBOX.md)).
 
 ### Modes: approve, auto and plan
@@ -201,9 +201,10 @@ profile can refuse bypass ([Sandboxes](SANDBOX.md)).
 | **Auto** | What a check judges safe for what you asked; risky calls are refused or come to you | `/auto`, `/mode auto`, `--auto` |
 | **Plan** | Reading, searching and questions only; then a plan for you to approve | `/plan`, `/mode plan` |
 
-Ctrl+P in the terminal UI cycles Approve → Auto → Plan. `[harness] start_mode` (`approve`, `auto`
+Shift+Tab (or Ctrl+P outside editor terminals) in the terminal UI cycles Approve → Auto → Plan;
+[`[keys]`](reference.md#keys) can move it to another key. `[harness] start_mode` (`approve`, `auto`
 or `plan`) sets the mode a session starts in. The header shows `[AUTO]` or `[PLAN MODE]`. Bypass is
-not one of the modes: it is never one keypress away, and Ctrl+P leaves it.
+not one of the modes: it is never one keypress away, and the mode key leaves it.
 
 **What auto mode does.** It answers only the questions approve mode would ask you. Saved and
 session grants, read-only mode, plan mode, hooks, the content guard and the never-allowed paths
@@ -734,7 +735,7 @@ Long sessions keep working without you trimming the history.
 | Up / Down | Earlier prompts (kept in `~/.wolfgang/tui_prompt_history.jsonl`) |
 | `/` | Command list with completion (Up/Down, Tab or Enter, Esc) |
 | Esc | Close a dialog, or stop the current answer |
-| Ctrl+P | Cycle the mode: Approve → Auto → Plan; while bypass is on, back to Approve |
+| Shift+Tab or Ctrl+P | Cycle the mode: Approve → Auto → Plan; while bypass is on, back to Approve |
 | Ctrl+T | Pick a model |
 | Ctrl+Y | Pick a connection (only with a provider plugin that has connections) |
 | Ctrl+L | Clear the conversation; like `/clear`, this also ends a private session |
@@ -742,6 +743,11 @@ Long sessions keep working without you trimming the history.
 | Ctrl+Alt+C | Copy the focused message |
 | Ctrl+D | Quit |
 
+- **Your own keys.** `[keys]` in `~/.wolfgang/config.toml` changes the keys from Shift+Tab down in
+  this table, for example `mode = "f2"`; `/keys` shows the keys in effect. See
+  [`[keys]`](reference.md#keys).
+- **VS Code and VSCodium.** Their terminal keeps Ctrl+P (Quick Open) for itself; use Shift+Tab.
+  Wolfgang warns at start when a key you set is one the editor keeps.
 - Selecting text with the mouse copies it to the clipboard (OSC 52, so it also works over SSH in
   terminals that support it).
 - You can type while the agent is working: your messages are queued and run in order.

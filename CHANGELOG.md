@@ -4,6 +4,20 @@ All notable changes to Wolfgang are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to
 adopt [Semantic Versioning](https://semver.org/) from its first tagged release.
 
+## Unreleased
+
+### Changed
+
+- The mode key in the terminal UI is Shift+Tab. Ctrl+P still works, except in the VS Code and
+  VSCodium terminal, which keeps Ctrl+P for its Quick Open.
+
+### Added
+
+- `[keys]` in the config changes the terminal UI's keys (mode, model, connection, clear, quit,
+  copy, paste_image), for example `mode = "f2"`; `""` leaves an action without a key. `/keys`
+  shows the keys in effect. A key that is not a key, is set twice, or is kept by the editor
+  terminal Wolfgang runs in is reported at start.
+
 ## [0.1.6] — 2026-12-17
 
 ### Added
