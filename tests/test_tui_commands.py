@@ -48,7 +48,9 @@ def test_shift_tab_cycles_modes_in_the_terminal_ui(app_mod, tmp_path, monkeypatc
             for key in ("shift+tab", "ctrl+p", "shift+tab"):
                 await pilot.press(key)
                 await pilot.pause(0.1)
-                seen.append((app_mod.current_mode(), ui._build_header_text()))
+                # What the header widget shows, not only the text it was given: "[AUTO]" must not
+                # be read as markup and dropped.
+                seen.append((app_mod.current_mode(), str(ui.query_one("#header-bar").render())))
             app_mod.notice("auto ✓ bash pytest -q — runs the tests")
             await pilot.pause(0.2)
         return seen
@@ -84,7 +86,7 @@ def test_keys_table_in_the_config_rebinds_the_terminal_ui(app_mod, tmp_path, mon
             await pilot.pause(0.1)
             after_f2 = app_mod.current_mode()
             footer = ui._build_footer_text()
-            statuses = " ".join(w._text for w in ui.query(tui.StatusMessage))
+            statuses = " ".join(str(w.render()) for w in ui.query(tui.StatusMessage))
             ui._handle_slash_command("/keys")
             await pilot.pause(0.3)
             keys_text = list(ui.query(tui.AssistantMessageWidget))[-1].current_text
@@ -100,3 +102,24 @@ def test_keys_table_in_the_config_rebinds_the_terminal_ui(app_mod, tmp_path, mon
     assert "`mode` — F2" in keys_text and "`copy` — no key" in keys_text
     assert "model: Ctrl+P is kept by this editor" in statuses
     assert "'ctl+l' is not a key" in statuses
+
+
+def test_brackets_in_messages_and_tool_lines_are_shown_as_typed(app_mod, tmp_path, monkeypatch):
+    from wolfgang.ui import tui
+
+    monkeypatch.setenv("WOLFGANG_HOME", str(tmp_path))
+
+    async def run():
+        ui = tui.WolfgangApp()
+        async with ui.run_test(size=(140, 40)) as pilot:
+            await pilot.pause(0.3)
+            ui._add_tool_call("grep", "pattern=[a-z]+ [/x]")
+            ui._add_tool_result("[bold]3 matches[/bold]")
+            ui._add_to_messages(tui.UserMessageWidget("why does [red]this[/] fail?"))
+            await pilot.pause(0.2)
+            return [str(w.render()) for w in ui.query("ToolCallMessage, ToolResultMessage, UserMessageWidget")]
+
+    shown = " | ".join(asyncio.run(run()))
+    assert "pattern=[a-z]+ [/x]" in shown
+    assert "[bold]3 matches[/bold]" in shown
+    assert "why does [red]this[/] fail?" in shown

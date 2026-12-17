@@ -161,7 +161,7 @@ class UserMessageWidget(Static):
 
     def __init__(self, text: str) -> None:
         self.text = text
-        super().__init__(text, classes="user-message-content")
+        super().__init__(text, classes="user-message-content", markup=False)
 
     @property
     def copy_text(self) -> str:
@@ -208,7 +208,7 @@ class ToolCallMessage(Static):
 
     def __init__(self, name: str, preview: str) -> None:
         self._text = f"  \u25b6 {name} {preview}"
-        super().__init__(self._text)
+        super().__init__(self._text, markup=False)
 
     @property
     def copy_text(self) -> str:
@@ -224,7 +224,7 @@ class ToolResultMessage(Static):
 
     def __init__(self, summary: str) -> None:
         self._text = f"  \u23bf {summary}"
-        super().__init__(self._text)
+        super().__init__(self._text, markup=False)
 
     @property
     def copy_text(self) -> str:
@@ -245,7 +245,7 @@ class ThinkingMessage(Static):
         if len(text.strip().split("\n")) > 3:
             preview += "\n..."
         self._text = f"  thinking... {preview}"
-        super().__init__(self._text)
+        super().__init__(self._text, markup=False)
 
     @property
     def copy_text(self) -> str:
@@ -261,7 +261,8 @@ class StatusMessage(Static):
 
     def __init__(self, text: str) -> None:
         self._text = text
-        super().__init__(text)
+        # Plain text: a status can quote config sections ("[keys] ...") or errors with brackets.
+        super().__init__(text, markup=False)
 
     @property
     def copy_text(self) -> str:
@@ -277,7 +278,7 @@ class StatsMessage(Static):
 
     def __init__(self, text: str) -> None:
         self._text = text
-        super().__init__(text)
+        super().__init__(text, markup=False)
 
     @property
     def copy_text(self) -> str:
@@ -1200,14 +1201,15 @@ class WolfgangApp(App):
     # --- Layout ---
 
     def compose(self) -> ComposeResult:
-        yield Static(self._build_header_text(), id="header-bar")
+        # Plain text: "[AUTO]", "[PLAN MODE]" and model names with brackets are not markup.
+        yield Static(self._build_header_text(), id="header-bar", markup=False)
         with VerticalScroll(id="chat-scroll"):
             yield Vertical(id="messages")
         with Vertical(id="input-area"):
             yield CompletionPopup()
             with Vertical(id="input-box"):
                 yield ChatInput(id="input", language=None, soft_wrap=True, show_line_numbers=False)
-        yield Static(self._build_footer_text(), id="footer-bar")
+        yield Static(self._build_footer_text(), id="footer-bar", markup=False)
 
 
 

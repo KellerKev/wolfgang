@@ -4,6 +4,16 @@ All notable changes to Wolfgang are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to
 adopt [Semantic Versioning](https://semver.org/) from its first tagged release.
 
+## Unreleased
+
+### Fixed
+
+- The terminal UI's header never showed `[AUTO]`, `[PLAN MODE]` or `[BYPASS]`: text in square
+  brackets was read as style markup and dropped. Status lines, your messages, tool calls, tool
+  results and thinking lines had the same fault, so a grep pattern like `[a-z]` vanished, and a
+  tool line with an unmatched closing tag such as `[/x]` stopped the screen with an error. All of
+  them now show their text as it is.
+
 ## [0.1.7] — 2026-12-17
 
 ### Changed
