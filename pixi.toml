@@ -1,6 +1,6 @@
 [workspace]
 name = "wolfgang"
-version = "0.1.5"
+version = "0.1.6"
 description = "The security- and privacy-first agent harness: signed checks on every request (OAA), encrypted tools (SMCP), private memory, any model"
 authors = ["Kevin Keller <kellerkev@gmail.com>"]
 license = "MIT"
