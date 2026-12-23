@@ -444,9 +444,14 @@ def test_channel_v3_vector_client_side(tmp_path, monkeypatch):
     assert seen["secret"] == hs["secret_bytes_hex"]
     import base64
     sent, want = json.loads(seen["envelope"]), json.loads(req["envelope"])
-    assert sent["headers"] == want["headers"]                  # the credentials travel sealed, inside it
+    # the credentials travel sealed, inside it: the vector's headers, and each x-malgra- one also
+    # under its oaa- name with the same value (OAA specs/00 §2.1)
+    assert {k: v for k, v in sent["headers"].items() if not k.startswith("oaa-")} == want["headers"]
+    assert {k: v for k, v in sent["headers"].items() if k.startswith("oaa-")} == \
+        {"oaa-" + k[len("x-malgra-"):]: v for k, v in want["headers"].items() if k.startswith("x-malgra-")}
     assert json.loads(base64.b64decode(sent["body_b64"])) == json.loads(base64.b64decode(want["body_b64"]))
-    assert not any(k.lower() in ("authorization", "x-malgra-attestation") for k in seen["clear_headers"])
+    assert not any(k.lower() in ("authorization", "x-malgra-attestation", "oaa-attestation")
+                   for k in seen["clear_headers"])
     assert out == json.loads(resp["plaintext"])
     ch = malgra._CHANNELS["http://localhost"]
     assert ch.version == 3 and ch.pinned is True and ch.instance_pubkey == hs["server_pubkey"]

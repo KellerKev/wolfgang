@@ -19,6 +19,10 @@ _TRANSIENT_MARKERS = (
 
 def is_transient_error(exc: BaseException) -> bool:
     """Heuristic: is this exception worth retrying?"""
+    # An exception that says it is not transient (a refusal, a conflicting header) is never retried,
+    # whatever its text contains.
+    if getattr(exc, "transient", None) is False:
+        return False
     # requests' transient exception types, if available.
     try:
         import requests

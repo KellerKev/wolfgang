@@ -9,6 +9,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from wolfgang.core import oaa_headers as _hdr
 from wolfgang.core.jcs import DuplicateKeyError, loads_strict
 
 from . import answer, evaluate, sign, tenants
@@ -41,8 +42,12 @@ class GatewayCheck:
         from cryptography.exceptions import InvalidSignature
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
         now = time.time() if now is None else now
-        get = lambda k: (headers.get(k) or "").strip()
-        ts, nonce, sig, key = get("x-malgra-request-ts"), get("x-malgra-request-nonce"), get("x-malgra-request-sig"), get("x-malgra-request-key").lower()
+        try:        # under the oaa- names or the earlier x-malgra- ones (OAA specs/00 §2.1)
+            ts, nonce, sig, key, tenant = (_hdr.get(headers, n, "request") or "" for n in
+                                           ("request-ts", "request-nonce", "request-sig", "request-key", "tenant"))
+        except _hdr.HeaderConflict as e:
+            return str(e)
+        key = key.lower()
         if not (ts and nonce and sig):
             return "the request is not signed by the gateway"
         if key and key not in self.keys:
@@ -54,7 +59,7 @@ class GatewayCheck:
                 return "the gateway signed this request before the guard started"
         except ValueError:
             return "the gateway's signature carries no valid time"
-        msg = request_message(path, get("x-malgra-tenant"), ts, nonce, body)
+        msg = request_message(path, tenant, ts, nonce, body)
         for k in ([key] if key else self.keys):
             try:
                 Ed25519PublicKey.from_public_bytes(bytes.fromhex(k)).verify(bytes.fromhex(sig), msg)
@@ -78,7 +83,15 @@ def make_handler(cfg: GuardConfig, private_pem: bytes):
 
     def for_request(headers) -> GuardConfig:
         # a hosted guard: the account Malgra names picks its own model and key
-        return table.resolve(cfg, headers.get("x-malgra-tenant")) if table else cfg
+        if not table:
+            return cfg
+        try:
+            tenant = _hdr.get(headers, "tenant", "request")
+        except _hdr.HeaderConflict as e:
+            refused = tenants.TenantRefused(str(e))
+            refused.status = 400
+            raise refused from None
+        return table.resolve(cfg, tenant)
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "wolfgang-guard"

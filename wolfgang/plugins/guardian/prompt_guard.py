@@ -400,7 +400,8 @@ def sync_refusals(path: Path | None = None, *, timeout: int = 10) -> int:
         token = malgra.sign_attestation(cm, e["payload"], checks=[e["check"]])
         if not token:
             return sent
-        headers = {"Content-Type": "application/json", "X-Malgra-Attestation": token}
+        from wolfgang.core import oaa_headers as _hdr
+        headers = {"Content-Type": "application/json", **_hdr.both("Attestation", token)}
         if bearer:
             headers["Authorization"] = f"Bearer {bearer}"
         try:

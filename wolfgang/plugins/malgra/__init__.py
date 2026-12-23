@@ -28,6 +28,9 @@ from pathlib import Path
 from typing import Any, Callable, Iterator, Optional
 from urllib.parse import urlsplit
 
+from wolfgang.core import oaa_headers as _hdr
+from wolfgang.core.oaa_headers import HeaderConflict  # noqa: F401  (raised from here, caught by callers)
+
 log = logging.getLogger("wolfgang")
 
 # Last `X-Malgra-PII` header seen on a malgra response (e.g. "tokenize; redactions=2; kinds=EMAIL,PHONE"),
@@ -236,27 +239,112 @@ def _norm_hex(h: str) -> str:
     return "".join((h or "").lower().split()).replace(":", "")
 
 
+def _key_document(base: str):
+    """The records of the gateway's key document (`GET /v1/instance-keys`, OAA specs/01 §7.1):
+    rotations, commitments and the commitment it states for its current key; None when it cannot
+    be had."""
+    from . import audit
+    root = base.rstrip("/")
+    if root.endswith("/v1"):
+        root = root[:-3]
+    r = requests.get(f"{root}/v1/instance-keys", timeout=15)
+    if r.status_code != 200:
+        return None
+    text = getattr(r, "text", None)
+    if not isinstance(text, str):
+        text = json.dumps(r.json())
+    return audit.load_rotations(text)
+
+
+def pinned_commitment(host: str) -> Optional[tuple]:
+    """(key, SHA-256 of the key it is committed to rotate to) pinned for `host`, or None."""
+    v = _load_keystore().get(f"commit:{host or 'default'}")
+    key, _, nxt = (v or "").partition(":")
+    return (key, nxt) if len(key) == 64 and len(nxt) == 64 else None
+
+
+def _with_pin(host: str, records: list) -> list:
+    """The pinned commitment goes first among the records: a key document that states another one
+    for that key is then refused (OAA's key_commitments), and a rotation from that key must go
+    to the key it names."""
+    pin = pinned_commitment(host)
+    if not pin:
+        return records
+    from . import audit
+    return [{"action": audit.COMMITMENT_STATED, "pubkey": pin[0], "next_pubkey_sha256": pin[1]}] + records
+
+
+def _key_walk(base: str, pinned: str) -> tuple:
+    """(the keys after `pinned`, oldest first, {key: the hash of its committed successor}) as far as
+    the gateway's records prove them, with the commitment pinned for this gateway held against
+    them. ([], {}) when the walk does not start from the pinned key, breaks a commitment, or the
+    gateway cannot be asked. Never raises."""
+    if not base or not pinned or requests is None:
+        return [], {}
+    try:
+        from . import audit
+        records = _key_document(base)
+        if records is None:
+            return [], {}
+        keys, _rots, at, commits, _since = audit.key_state(_norm_hex(pinned),
+                                                           _with_pin(_host_of(base), records))
+        return keys[at + 1:], commits
+    except Exception as e:
+        log.info("malgra: the gateway's key rotations could not be followed (%s)", e)
+        return [], {}
+
+
 def keys_after(base: str, pinned: str) -> list:
     """The instance keys a gateway moved to after the pinned one, oldest first, as far as its
     rotation records prove it (OAA specs/01 §7). Each record is signed with the key before it, so
-    the walk starts at the pinned key and takes nobody's word but its own. Empty when the gateway
-    serves no rotation that starts from the pinned key, or cannot be asked. Never raises."""
-    if not base or not pinned or requests is None:
-        return []
+    the walk starts at the pinned key and takes nobody's word but its own. A key committed in
+    advance to its successor (§7.4: pinned on first use, `pin_commitment`, or stated in the
+    records) rotates only to that successor, with the new key's own signature. Empty when the
+    gateway serves no rotation that starts from the pinned key, one breaks a commitment, or it
+    cannot be asked. Never raises."""
+    return _key_walk(base, pinned)[0]
+
+
+def _remember_commitment(host: str, key: str, commits: dict) -> None:
+    """Pin the commitment `commits` names for `key`, the key now pinned for `host`. A key with no
+    commitment keeps the earlier pin: it is about an earlier key and still holds."""
+    nxt = commits.get(_norm_hex(key))
+    if not nxt:
+        return
+    store = _load_keystore()
+    want = f"{_norm_hex(key)}:{nxt}"
+    if store.get(f"commit:{host or 'default'}") != want:
+        store[f"commit:{host or 'default'}"] = want
+        _save_keystore(store)
+        log.info("malgra: %s has committed its instance key %s… to its successor; pinned: sha256=%s",
+                 host or "gateway", _norm_hex(key)[:12], nxt)
+
+
+_COMMITMENT_ASKED: set = set()
+
+
+def pin_commitment(base: str, key: str) -> None:
+    """Trust on first use for the key's commitment (OAA specs/01 §7.4): once per run and gateway,
+    while no commitment of `key` is pinned, ask the gateway's key document and pin the commitment
+    it makes for `key`. A later rotation must then fulfil it, so whoever steals the key cannot
+    rotate it to a key of their own. Nothing is pinned while the gateway commits to nothing.
+    Never raises."""
+    host = _host_of(base)
+    key = _norm_hex(key)
+    pin = pinned_commitment(host)
+    if (pin and pin[0] == key) or (host, key) in _COMMITMENT_ASKED or not base or requests is None:
+        return
+    _COMMITMENT_ASKED.add((host, key))
     try:
         from . import audit
-        root = base.rstrip("/")
-        if root.endswith("/v1"):
-            root = root[:-3]
-        r = requests.get(f"{root}/v1/instance-keys", timeout=15)
-        if r.status_code != 200:
-            return []
-        rots = [audit.rotation_of(x) for x in (r.json().get("rotations") or [])]
-        keys, _rots, at = audit.key_history(_norm_hex(pinned), rots)
-        return keys[at + 1:]
+        records = _key_document(base)
+        if records is None:
+            return
+        _keys, _rots, _at, commits, _since = audit.key_state(key, _with_pin(host, records))
+        _remember_commitment(host, key, commits)
     except Exception as e:
-        log.info("malgra: the gateway's key rotations could not be followed (%s)", e)
-        return []
+        log.warning("malgra: %s: its key document does not agree with the key it signs with or with "
+                    "the commitment pinned for it (%s)", host or "gateway", e)
 
 
 def _verify_server_identity(pem_bytes: bytes, host: str, server_sig_hex: str,
@@ -275,11 +363,12 @@ def _verify_server_identity(pem_bytes: bytes, host: str, server_sig_hex: str,
     spk = _norm_hex(server_pubkey_hex)
     if pinned_instance:
         if _norm_hex(pinned_instance) != spk:
-            later = keys_after(base, pinned_instance)
+            later, commits = _key_walk(base, pinned_instance)
             if not later or later[-1] != spk:
                 raise Exception("malgra instance pubkey mismatch — possible MITM / key swap")
             log.warning("malgra: %s rotated its instance key (%d rotation(s) verified from the pinned key). "
                         "Set malgra_instance_pubkey to the new key: %s", host, len(later), spk)
+            _remember_commitment(host, spk, commits)
         config_pinned = True
     else:
         # Trust-on-first-use on the stable instance key (preferred over the ephemeral RSA key).
@@ -292,16 +381,19 @@ def _verify_server_identity(pem_bytes: bytes, host: str, server_sig_hex: str,
             log.info("malgra: pinned instance key for %s on first use: ed25519=%s "
                      "(set malgra_instance_pubkey to enforce)", host, spk)
         elif _norm_hex(known) != spk:
-            later = keys_after(base, known)
+            later, commits = _key_walk(base, known)
             if not later or later[-1] != spk:
                 raise Exception("malgra instance pubkey changed — possible MITM / key swap")
             store[key] = spk
             _save_keystore(store)
+            _remember_commitment(host, spk, commits)
             log.info("malgra: %s rotated its instance key (%d rotation(s) verified from the pinned key); "
                      "now pinned: %s", host, len(later), spk)
         config_pinned = False
     # The instance key must have signed THIS ephemeral RSA key (raises InvalidSignature on mismatch).
     Ed25519PublicKey.from_public_bytes(bytes.fromhex(spk)).verify(bytes.fromhex(server_sig_hex), pem_bytes)
+    if base:
+        pin_commitment(base, spk)        # the commitment of the key now in use, on first use
     return config_pinned, spk
 
 
@@ -659,10 +751,60 @@ class ReceiptRefused(Exception):
     or with one whose record count shows the request was not recorded (`malgra_require_receipt`).
     The answer is not used. Not a transient error: the request is not sent again."""
 
+    transient = False
+
     def __init__(self, problem: str) -> None:
         self.problem = problem
         super().__init__(f"the gateway's answer was not used: {problem}. This model requires a "
                          f"verified receipt for every answer (malgra_require_receipt = true)")
+
+
+class GatewayRefused(Exception):
+    """The gateway refused the request and said so in an answer (OAA specs/10 §7): HTTP 200 with
+    `OAA-Blocked: <rule>` (or `X-Malgra-Blocked`) and a receipt that says `policy: block`. Its text
+    is the gateway's, not the model's, so it ends the turn as a refusal, exactly like an HTTP 403,
+    and is not added to the conversation. The receipt was verified and kept before this is raised.
+    `rule` is the one the verified receipt names, else the header's. Not a transient error."""
+
+    transient = False
+
+    def __init__(self, rule: Optional[str], problem: Optional[str] = None, detail: str = "") -> None:
+        self.rule, self.problem, self.detail = rule, problem, detail
+        super().__init__(rule)
+
+    def __str__(self) -> str:
+        msg = f"the gateway refused the request (rule: {self.rule or 'not named'})"
+        if self.detail:
+            msg += f": {self.detail}"
+        return refusal_message(msg, self.problem, True)
+
+
+def refusal_text(body) -> str:
+    """The gateway's own words in a refusal's body (an OpenAI answer, whole or streamed, or an
+    error object), on one line and at most 300 characters; "" when there are none."""
+    if isinstance(body, bytes):
+        body = body.decode("utf-8", "replace")
+    body = (body or "").strip()
+    text = ""
+    try:
+        doc = json.loads(body)
+        if isinstance(doc, dict):
+            ch = (doc.get("choices") or [{}])[0] or {}
+            text = ((ch.get("message") or {}).get("content") or
+                    ((doc.get("error") or {}).get("message") if isinstance(doc.get("error"), dict) else "") or "")
+    except (ValueError, TypeError, AttributeError, IndexError):
+        parts = []
+        for line in body.splitlines():
+            line = line.strip()
+            if not line.startswith("data:") or line[5:].strip() == "[DONE]":
+                continue
+            try:
+                ch = (json.loads(line[5:]).get("choices") or [{}])[0] or {}
+                parts.append(str((ch.get("delta") or {}).get("content") or ""))
+            except (ValueError, TypeError, AttributeError, IndexError):
+                continue
+        text = "".join(parts)
+    return " ".join(str(text).split())[:300]
 
 
 def _check_receipt(raw: Optional[str], *, instance_pubkey: Optional[str] = None,
@@ -688,7 +830,8 @@ def _check_receipt(raw: Optional[str], *, instance_pubkey: Optional[str] = None,
     if facts is None and base and not instance_pubkey:
         # Not signed with the key we know: the same gateway after a key rotation, if its
         # rotation records lead from our key to the one that signed this receipt.
-        for later in reversed(keys_after(base, key)):
+        later_keys, commits = _key_walk(base, key)
+        for later in reversed(later_keys):
             facts = verify_receipt(raw, later, request)
             if facts is not None:
                 if pinned_instance:
@@ -698,6 +841,7 @@ def _check_receipt(raw: Optional[str], *, instance_pubkey: Optional[str] = None,
                     store = _load_keystore()
                     store[f"instance:{host or 'default'}"] = later
                     _save_keystore(store)
+                    _remember_commitment(host, later, commits)
                     log.info("malgra: %s rotated its instance key; now pinned: %s", host or "gateway", later)
                 break
     if facts is None:
@@ -735,10 +879,10 @@ def check_refusal(headers, status: int, *, instance_pubkey: Optional[str] = None
     and adds the problem to it with `malgra_require_receipt`. Never raises."""
     try:
         try:
-            raw = headers.get("X-Malgra-Receipt")
-        except Exception:
-            raw = None
-        raw = (str(raw).strip() or None) if raw is not None else None
+            raw = _hdr.get(headers, "Receipt")
+        except HeaderConflict as e:
+            log.warning("malgra: %s: refusal (HTTP %s): %s", host or "gateway", status, e)
+            return str(e)
         if raw is None and status != 403:
             return None   # an error before governance (auth, upstream): no receipt is owed
         _facts, problem = _check_receipt(raw, instance_pubkey=instance_pubkey,
@@ -788,31 +932,33 @@ def record_response_headers(headers, *, instance_pubkey: Optional[str] = None,
     `require_receipt` (`malgra_require_receipt`): an answer without a verified receipt bound to
     `request`, or with such a count problem, raises ReceiptRefused once the headers are recorded,
     before any of the body is read.
+
+    Headers are read under their `OAA-` names or their earlier `X-Malgra-` names (OAA specs/00
+    §2.1); a header present under both with different values raises HeaderConflict and the
+    response is not used. A refusal answered as an answer (`OAA-Blocked`, or a verified receipt
+    that says `policy: block`; specs/10 §7) raises GatewayRefused once its receipt is checked and
+    kept, so the gateway's text is never taken for the model's.
     """
     global _LAST_PII, _LAST_ROUTE, _LAST_RECEIPT, _LAST_RECEIPT_RAW
     global _LAST_SANDBOX, _LAST_PROFILE, _LAST_TENANT
 
-    def _get(name: str) -> Optional[str]:
-        try:
-            v = headers.get(name)
-        except Exception:
-            v = None
-        if v is None:
-            return None
-        v = str(v).strip()
-        return v or None
-
+    # Every header first, so a conflict refuses the response before anything of it is kept.
+    names = ("PII", "Route", "Sandbox", "Profile", "Tenant", "Receipt", "Blocked")
+    try:
+        got = {n: _hdr.get(headers, n) for n in names}
+    except HeaderConflict as e:
+        _LAST_PII = _LAST_ROUTE = _LAST_SANDBOX = _LAST_PROFILE = _LAST_TENANT = None
+        _LAST_RECEIPT = _LAST_RECEIPT_RAW = None
+        log.warning("malgra: %s: %s", host or "gateway", e)
+        raise
     # Count + kinds only — never PII values (malgra never sends them).
-    _LAST_PII = _get("X-Malgra-PII")
-    _LAST_ROUTE = _get("X-Malgra-Route")
-    _LAST_SANDBOX = _get("X-Malgra-Sandbox")
-    _LAST_PROFILE = _get("X-Malgra-Profile")
-    _LAST_TENANT = _get("X-Malgra-Tenant")
+    _LAST_PII, _LAST_ROUTE = got["PII"], got["Route"]
+    _LAST_SANDBOX, _LAST_PROFILE, _LAST_TENANT = got["Sandbox"], got["Profile"], got["Tenant"]
 
     # Capture + verify the per-request governance receipt (signed by the instance key)
     # as portable, offline-verifiable proof of how the request was governed.
     _LAST_RECEIPT = None
-    _LAST_RECEIPT_RAW = _get("X-Malgra-Receipt")
+    _LAST_RECEIPT_RAW = got["Receipt"]
     _LAST_RECEIPT, problem = _check_receipt(_LAST_RECEIPT_RAW, instance_pubkey=instance_pubkey,
                                             pinned_instance=pinned_instance, host=host, base=base,
                                             request=request, audit_passes=audit_passes)
@@ -822,6 +968,16 @@ def record_response_headers(headers, *, instance_pubkey: Optional[str] = None,
     if _LAST_RECEIPT is not None and not isinstance(signed_route, str):
         signed_route = "unknown"
     _check_private_route(host, signed_route, _LAST_ROUTE, accept_hosted)
+    signed_block = _LAST_RECEIPT is not None and _LAST_RECEIPT.get("policy") == "block"
+    if got["Blocked"] or signed_block:
+        signed_rule = _LAST_RECEIPT.get("rule") if signed_block else None
+        signed_rule = signed_rule if isinstance(signed_rule, str) and signed_rule else None
+        if signed_rule and got["Blocked"] and signed_rule != got["Blocked"]:
+            log.warning("malgra: %s: the refusal's Blocked header names rule %r, its receipt %r",
+                        host or "gateway", got["Blocked"], signed_rule)
+        rule = signed_rule or got["Blocked"]
+        log.info("malgra: %s refused the request (rule %s)", host or "gateway", rule)
+        raise GatewayRefused(rule, problem if require_receipt else None)
     if require_receipt and problem:
         log.warning("malgra: %s: answer refused: %s", host or "gateway", problem)
         raise ReceiptRefused(problem)
@@ -847,9 +1003,11 @@ def response_recorder(cm: dict, request: Optional[dict] = None) -> Callable:
     config-pinned `malgra_instance_pubkey`, else the key cached on first use, and against
     `request`, the body that was sent).
 
-    It raises only ReceiptRefused, deliberately: with `malgra_require_receipt` an answer without a
-    verified receipt is not used, and the hook runs before any of the body is read. Every other
-    recording failure is logged and swallowed, so it cannot break the inference stream."""
+    It raises only ReceiptRefused (with `malgra_require_receipt` an answer without a verified
+    receipt is not used), GatewayRefused (the gateway refused the request in an answer) and
+    HeaderConflict (a header under both names with different values), deliberately: the hook runs
+    before any of the body is read. Every other recording failure is logged and swallowed, so it
+    cannot break the inference stream."""
     host = _host_of(cm.get("endpoint") or "")
     pinned = cm.get("malgra_instance_pubkey")
     required = requires_receipt(cm)
@@ -861,7 +1019,14 @@ def response_recorder(cm: dict, request: Optional[dict] = None) -> Callable:
                                     base=str(cm.get("endpoint") or "").rstrip("/"),
                                     request=request, accept_hosted=_accepts_hosted(cm),
                                     require_receipt=required, audit_passes=audit_passes_for(cm))
-        except ReceiptRefused:
+        except GatewayRefused as e:
+            try:                                     # the gateway's own words, for the error line
+                e.detail = refusal_text(response.text)
+            except Exception:
+                pass
+            _close(response)
+            raise
+        except (ReceiptRefused, HeaderConflict):
             _close(response)
             raise
         except Exception as e:  # pragma: no cover - defensive
@@ -1064,7 +1229,8 @@ def sign_attestation(cm: dict, payload: dict, *, checks=None, spans=None, mcp=No
 CHANNEL_V2 = "oaa-channel-2"
 CHANNEL_V3 = "oaa-channel-3"
 # Request headers that travel inside the sealed body in version 3.
-SEALED_HEADERS = ("Authorization", "X-Malgra-Attestation", "X-Malgra-Route", "x-api-key")
+SEALED_HEADERS = ("Authorization", "OAA-Attestation", "X-Malgra-Attestation", "OAA-Route", "X-Malgra-Route",
+                  "x-api-key")
 
 
 def channel_v2_proof(secret: str, client_nonce: str, ts: int, label: str = CHANNEL_V2) -> str:
@@ -1404,14 +1570,15 @@ def request(base: str, url: str, payload: dict, bearer: str, handshake_secret: O
     def _send():
         ch = get_channel(base, handshake_secret, pinned_fp=pubkey_sha256,
                          pinned_instance=instance_pubkey, min_version=channel_min)
-        headers = {"Content-Type": "application/octet-stream", "X-Malgra-Session": ch.session_id}
+        # OAA specs/00 §2.1: each header under its OAA- name and its earlier name, same value
+        headers = {"Content-Type": "application/octet-stream", **_hdr.both("Session", ch.session_id)}
         inner = {}
         if bearer:
             inner["Authorization"] = f"Bearer {bearer}"
         if attestation:
             # Its integrity comes from its own signature + body hash binding, which covers the
             # plaintext malgra decrypts server-side.
-            inner["X-Malgra-Attestation"] = attestation
+            inner.update(_hdr.both("Attestation", attestation))
         raw = json.dumps(payload).encode()
         if ch.version >= 3:
             # version 3: the bearer and the attestation travel sealed, not in headers
@@ -1428,7 +1595,11 @@ def request(base: str, url: str, payload: dict, bearer: str, handshake_secret: O
         ch, req_nonce, r = _send()
     if r.status_code != 200:
         detail = r.text[:300]
-        if (r.headers.get("X-Malgra-Encrypted") or "").lower() == "unary":
+        try:
+            sealed = (_hdr.get(r.headers, "Encrypted") or "").lower() == "unary"
+        except HeaderConflict:
+            sealed = False
+        if sealed:
             # a refusal from inside the gateway (auth, policy) comes back sealed, with its status
             try:
                 detail = ch.open_response(r.content, req_nonce, 0, True).decode("utf-8", "replace")[:300]
@@ -1448,11 +1619,21 @@ def request(base: str, url: str, payload: dict, bearer: str, handshake_secret: O
                                 pinned_instance=instance_pubkey, host=ch.host, request=payload,
                                 accept_hosted=accept_hosted, require_receipt=require_receipt,
                                 audit_passes=audit_passes)
-    except ReceiptRefused:
+    except GatewayRefused as e:
+        try:                                       # the gateway's own words, opened as this answer
+            if (_hdr.get(r.headers, "Encrypted") or "unary").lower() == "stream":
+                e.detail = refusal_text("\n".join(_iter_sse_lines(ch, r, req_nonce)))
+            else:
+                e.detail = refusal_text(ch.open_response(r.content, req_nonce, 0, True))
+        except Exception:
+            pass
+        _close(r)
+        raise
+    except (ReceiptRefused, HeaderConflict):
         _close(r)                                  # nothing of the answer is opened or shown
         raise
 
-    marker = (r.headers.get("X-Malgra-Encrypted") or "unary").lower()
+    marker = (_hdr.get(r.headers, "Encrypted") or "unary").lower()
     if marker == "stream":
         return stream_consumer(_iter_sse_lines(ch, r, req_nonce), stream_callback=stream_callback,
                                cancel_flag=cancel_flag, render_queue=render_queue)

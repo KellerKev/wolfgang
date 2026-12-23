@@ -142,15 +142,16 @@ def test_a_refusal_counted_with_no_record_is_warned_and_refused_when_required(ap
     configure, sk = gw
     hdrs = _signed(sk, policy="block", route="none", rule="pii_block", records=0, req="req-77")
     configure(required=False, headers=hdrs)
-    with caplog.at_level(logging.WARNING):
-        out = _call(app_mod, [])
-    assert _text(out) == "hello gateway"                       # served as before, with a warning
+    # a signed block on a 200 is a refusal (OAA specs/10 §7), not the model's answer
+    with caplog.at_level(logging.WARNING), pytest.raises(malgra.GatewayRefused) as e:
+        _call(app_mod, [])
+    assert "rule: pii_block" in str(e.value) and "receipt problem" not in str(e.value)
     warned = [r.getMessage() for r in caplog.records if "did not record a refusal" in r.getMessage()]
     assert warned and "req-77" in warned[0]
     assert malgra.last_receipt()["records"] == 0              # still kept: it is the evidence
 
     fake = configure(required=True, headers=hdrs)
-    with pytest.raises(malgra.ReceiptRefused, match="did not record a refusal"):
+    with pytest.raises(malgra.GatewayRefused, match="did not record a refusal"):
         _call(app_mod, [])
     assert not fake.body_read
 

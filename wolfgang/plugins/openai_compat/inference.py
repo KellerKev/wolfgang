@@ -249,7 +249,9 @@ def call_openai_compatible(messages, system_prompt, stream_callback=None, cancel
         _attestation = _malgra_mod.sign_attestation(cm, payload, checks=_checks, spans=_spans,
                                                     mcp=_mcp, sandbox=_sandbox)
         if _attestation:
-            headers["X-Malgra-Attestation"] = _attestation
+            # OAA specs/00 §2.1: under its OAA- name and its earlier name, same value
+            from wolfgang.core import oaa_headers as _hdr
+            headers.update(_hdr.both("Attestation", _attestation))
 
     # malgra encrypted channel: seal the request and decrypt the response,
     # feeding the same SSE consumer (live streaming preserved).

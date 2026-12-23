@@ -23,7 +23,8 @@ From the verifier:
 - `receipt_records_problems`  what a receipt's own `records` count says without a ledger (14 §1)
 - `verify_posture`        a posture attestation against the pinned instance key (02)
 - `check_posture_ledger`  a verified posture against the ledger (02 §2 steps 4 to 6)
-- `rotation_of` / `key_history` / `load_rotations`  a gateway's key rotations (01 §7)
+- `rotation_of` / `key_history` / `key_state` / `load_rotations`  a gateway's key rotations and
+                          the commitments its keys made to their successors (01 §7, §7.4)
 """
 from __future__ import annotations
 
@@ -39,6 +40,8 @@ VerifyError = _oaa.VerifyError
 
 GENESIS_PREV = _oaa.GENESIS_PREV
 KEY_ROTATED = _oaa.KEY_ROTATED
+KEY_COMMITTED = _oaa.KEY_COMMITTED
+COMMITMENT_STATED = _oaa.COMMITMENT_STATED
 LedgerReport = _oaa.LedgerReport
 AuditReport = _oaa.AuditReport
 Rotation = _oaa.Rotation
@@ -46,6 +49,8 @@ Rotation = _oaa.Rotation
 record_hash = _oaa.record_hash
 rotation_of = _oaa.rotation_of
 key_history = _oaa.key_history
+key_state = _oaa.key_state
+key_commitment = _oaa.key_commitment
 verify_posture = _oaa.verify_posture
 verify_receipt = _oaa.verify_receipt
 receipt_records_problems = _oaa.receipt_records_problems

@@ -9,6 +9,11 @@ adopt [Semantic Versioning](https://semver.org/) from its first tagged release.
 ### Changed
 
 - The vendored OAA verifier and vectors are refreshed from OAA 1.4.0 (they were from 1.1).
+- OAA header names (OAA 1.3, specs/00 §2.1): Wolfgang reads every gateway header under its
+  `OAA-` name or its earlier `X-Malgra-` name, and sends its own (the attestation, the channel
+  session) under both, with the same value. A response that carries a header under both names
+  with different values is not used: one of them was added by someone else. The guard reads the
+  gateway's signed request headers by the same rule.
 
 ### Fixed
 
@@ -16,9 +21,20 @@ adopt [Semantic Versioning](https://semver.org/) from its first tagged release.
   must be values OAA names, `policy_hash` and `sent_sha256` must be 64 lowercase hex characters,
   `detectors` must be a list of named objects, and a refusal must not name bytes sent to a
   provider. Wolfgang used to accept such receipts as verified.
+- A refusal the gateway answers as an answer (HTTP 200 with `OAA-Blocked` or `X-Malgra-Blocked`,
+  and a receipt that says `policy: block`, OAA specs/10 §7) was shown as the model's own reply and
+  kept in the conversation. It now ends the turn as a refusal, like an HTTP 403:
+  `the gateway refused the request (rule: <rule>): <the gateway's text>`. The receipt is verified
+  and kept as before, and the request is not sent again.
 
 ### Added
 
+- Key commitments pinned on first use (OAA 1.3, specs/01 §7.4): once per run, after the handshake
+  verifies the gateway's key, Wolfgang reads the gateway's key document and pins the commitment
+  it makes for that key to its successor. A later rotation must go to exactly the committed key,
+  so whoever steals the current key cannot rotate it to one of their own; a key document that
+  states another commitment for a pinned key is refused. Nothing is pinned while a gateway
+  commits to nothing.
 - Tests that run the OAA 1.2 and 1.4 receipt vectors through Wolfgang's own receipt and refusal
   checks, the OAA 1.3 key-commitment vectors through its ledger audit and key-rotation
   following, and the posture-with-build vector through its posture check.

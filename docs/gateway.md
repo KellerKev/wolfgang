@@ -20,7 +20,7 @@ local and cloud models are both fine. Wolfgang needs no extra packages for any o
 | receipt | The gateway's signed record of how it handled one request: route, masking, policy, and its place in the ledger (OAA spec 03). |
 | ledger | The gateway's append-only, hash-chained log of decisions. Your kept receipts let you check that it was not rewritten (OAA spec 01). |
 | encrypted channel | Requests and answers sealed between Wolfgang and the gateway, readable by nothing in between, not even a TLS-terminating proxy (OAA spec 06). |
-| `malgra` | The backend id of OAA gateways in `config.toml` (`backend = "malgra"`). The `X-Malgra-*` header names and the `malgra_*` setting names are protocol identifiers fixed by OAA. |
+| `malgra` | The backend id of OAA gateways in `config.toml` (`backend = "malgra"`). The `malgra_*` setting names are fixed identifiers. OAA's headers are named `OAA-*` since OAA 1.3 and `X-Malgra-*` before; see [Header names](#header-names). |
 
 ## Connect in one command
 
@@ -261,6 +261,13 @@ with the key before it, and Wolfgang walks the records from the key it pinned.
 
 - If the records lead to the key now shown, the rotation is followed. A pin made on first use moves
   to the new key. A pin in configuration produces a notice to update `malgra_instance_pubkey`.
+- A gateway on OAA 1.3 or later can commit its key in advance to the key it will rotate to
+  (`next_pubkey_sha256`, OAA spec 01 §7.4). Once per run, after the handshake verifies the key,
+  Wolfgang reads the gateway's key document and pins that commitment on first use. A later rotation
+  must then go to exactly the committed key, signed by the new key too. Whoever steals the current
+  key therefore cannot rotate it to a key of their own. A key document that states another
+  commitment for a pinned key is refused as well. While a gateway commits to nothing, nothing is
+  pinned.
 - Once an instance key is pinned, a handshake the gateway does not sign is refused (OAA spec 06
   §1).
 - If `~/.wolfgang/malgra_keys.json` exists but cannot be read, or is damaged, Wolfgang refuses to
@@ -278,9 +285,40 @@ only, never the personal data itself.
 | `☁ frontier` | The gateway sent the request on to a large hosted model. |
 | `🛡 sbx:… profile:… tenant:…✓` | The sandbox posture the gateway verified, the governance profile and tenant it applied, and ✓ when the receipt verified. |
 
-The gateway sends these as `X-Malgra-PII`, `X-Malgra-Route`, `X-Malgra-Sandbox`,
-`X-Malgra-Profile` and `X-Malgra-Tenant`, together with the signed `X-Malgra-Receipt`. Wolfgang
-reads them on the encrypted channel and on plain HTTPS alike, including when streaming.
+The gateway sends these as `OAA-PII`, `OAA-Route`, `OAA-Sandbox`, `OAA-Profile` and `OAA-Tenant`,
+together with the signed `OAA-Receipt`. Wolfgang reads them on the encrypted channel and on plain
+HTTPS alike, including when streaming.
+
+### Header names
+
+Until OAA 1.2 every header began with `X-Malgra-`. From OAA 1.3 each also has a neutral name that
+begins with `OAA-`, the rest unchanged (OAA spec 00 §2.1). The two names carry the same value.
+
+- Wolfgang reads each header under either name.
+- If a response carries a header under both names with different values, someone other than the
+  gateway added one of them. Wolfgang does not use that response, and the turn ends with an error
+  naming the header.
+- Wolfgang sends each of its own headers (the attestation, the channel session) under both names
+  with the same value, so older gateways read them too.
+- Wolfgang's [guard](guard.md) reads the gateway's signed request headers by the same rule.
+
+### Refusals
+
+**Why:** a refusal is the gateway's statement, not the model's answer. Shown as an answer, it would
+read as if the model had said it, and it would stay in the conversation.
+
+A gateway on OAA 1.3 or later can refuse a request in an ordinary answer: HTTP 200, a short text
+saying why, `OAA-Blocked: <rule>` and a receipt that says `policy: block` (OAA spec 10 §7). Wolfgang
+treats that exactly as it treats an HTTP 403:
+
+- the receipt is verified and kept, as for any answer;
+- the turn ends with `the gateway refused the request (rule: <rule>): <the gateway's text>`;
+- nothing of it is shown as the model's text or kept in the conversation, and the request is not
+  sent again.
+
+A verified receipt that says `policy: block` is a refusal even without the header. When the header
+and the signed receipt name different rules, the receipt's rule is shown and the difference is
+logged.
 
 Masking and routing are the gateway's work, so choose a gateway you trust: one you run, or a hosted
 one from an operator you trust. Either way, pin its key; `--keys-url` compares it with the key the

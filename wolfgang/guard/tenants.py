@@ -1,7 +1,7 @@
 """A hosted guard: one service, many accounts, each judged and answered by its own model.
 
 An operator runs one guard with `tenants_file` set. Malgra (>= 1.22.0) names the
-account on every call (`x-malgra-tenant`), and the guard uses that account's entry:
+account on every call (`oaa-tenant`, earlier `x-malgra-tenant`), and the guard uses that account's entry:
 
     {"<tenant>": {"guard_id": "...",                     # optional, default: the guard's own id
                   "demo": true}                          # the guard's own [upstream] (demos)
