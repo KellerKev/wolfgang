@@ -401,9 +401,10 @@ it does:
 - every receipt that names a `policy_hash` must name that one. A statement signed before the
   receipt may predate a change of configuration (or of the gateway), so a fresh statement is asked
   for first. Against a statement signed at or after the receipt, another policy under the same
-  `config_hash` is the finding: Wolfgang logs a warning and, with `malgra_require_receipt`, does
-  not use the answer (or adds the problem to the refusal). Under another `config_hash`, or when
-  the gateway only has an older statement, the two are not compared;
+  `config_hash` and the same gateway version (`ver`) is the finding: Wolfgang logs a warning and,
+  with `malgra_require_receipt`, does not use the answer (or adds the problem to the refusal).
+  Under another `config_hash` or `ver` (a gateway release may compute the hash another way), or
+  when the gateway only has an older statement, the two are not compared;
 - `/receipts policy` shows the hash, and the document when the gateway gives it.
 
 A statement that names no policy changes nothing.

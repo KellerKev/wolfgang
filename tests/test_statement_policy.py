@@ -7,7 +7,8 @@ receipt's `policy_hash` (OAA specs/03 §1) is that hash. A statement signed befo
 asked for again first (the configuration, or the gateway, may have changed since); against one
 signed at or after the receipt, another policy under the same `config_hash` is reported, and with
 `malgra_require_receipt` the answer is refused; under another `config_hash` the two are not
-compared. A statement that names no policy changes nothing.
+compared, nor under another gateway version (`ver`). A statement that names no policy changes
+nothing.
 
 Offline: the plaintext fake gateway of test_malgra_hosted / test_malgra_require_receipt, and the
 OAA 1.4 vector's policy document, whose canonical_sha256 its receipts name.
@@ -109,7 +110,7 @@ def _answer(sk, policy_hash, **over):
     return lambda p: {"X-Malgra-Receipt": _receipt(sk, _bound(_facts(policy_hash=policy_hash, **over), p))}
 
 
-SAME = {"config_hash": "c0"}                                      # the statements' configuration
+SAME = {"config_hash": "c0", "ver": "1.80.0"}                     # the statements' configuration and version
 
 
 def test_a_receipt_naming_the_stated_policy_is_served(app_mod, gw, served):
@@ -151,6 +152,18 @@ def test_another_configuration_is_not_compared(app_mod, gw, served, caplog):
     served.update(sk=sk, policies=[_with_doc()])
     assert app_mod.call_openai_compatible(HI, "sys")["content"][0]["text"] == "hello gateway"
     assert "under another configuration than the statement; not compared" in caplog.text
+    assert served["asked"] == 1
+
+
+def test_another_gateway_version_is_not_compared(app_mod, gw, served, caplog):
+    """The same configuration, but the receipt is of an earlier gateway release than the statement
+    (signed just before a restart): a release may compute the hash another way. Served, logged."""
+    caplog.set_level(logging.INFO)
+    configure, sk = gw
+    configure(required=True, headers=_answer(sk, H2, config_hash="c0", ver="1.79.3"))
+    served.update(sk=sk, policies=[_with_doc()])
+    assert app_mod.call_openai_compatible(HI, "sys")["content"][0]["text"] == "hello gateway"
+    assert "from gateway 1.79.3, the statement is of 1.80.0; not compared" in caplog.text
     assert served["asked"] == 1
 
 
@@ -244,7 +257,7 @@ def test_the_encrypted_channel_holds_receipts_against_the_statement_too(channels
 
     def policy_of(refresh=False):
         asked.append(refresh)
-        return {"hash": H, "config_hash": "abc", "ts": 2000000000}
+        return {"hash": H, "config_hash": "abc", "ver": "1.6.0", "ts": 2000000000}
     gw_ = _ReceiptGateway(mode="stream", reply="one two", facts=_facts(policy_hash=H, records=1, req="r-1"))
     assert _ask(gw_, monkeypatch, require_receipt=True, policy_of=policy_of) == "one two"
     gw_.facts = _facts(policy_hash=H2, records=1, req="r-2")      # the same gateway, another policy
