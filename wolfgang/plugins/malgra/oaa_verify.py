@@ -2308,7 +2308,92 @@ def verify_statement(doc: dict, pinned_pubkey_hex: str, now: int | None = None, 
         raise VerifyError("statement signature invalid")
     if now is not None and abs(now - int(body.get("ts") or 0)) > max_age:
         raise VerifyError("the statement is not recent")
+    statement_policy(body)
     return body
+
+
+def _is_sha256_hex(v) -> bool:
+    return isinstance(v, str) and len(v) == 64 and all(c in "0123456789abcdef" for c in v)
+
+
+def statement_policy(statement: dict) -> tuple:
+    """(policy.hash, policy.document) a governance statement names for its caller, each None when
+    left out (specs/02 §5, OAA 1.5). The hash is 64 lowercase hex, the document an object whose
+    canonical_sha256 is the hash, and a document never comes without the hash."""
+    pol = statement.get("policy")
+    if not isinstance(pol, dict) or ("hash" not in pol and "document" not in pol):
+        return None, None
+    h = pol.get("hash")
+    if not _is_sha256_hex(h):
+        raise VerifyError("the statement's policy.hash is missing or not 64 lowercase hex")
+    if "document" not in pol:
+        return h, None
+    doc = pol["document"]
+    if not isinstance(doc, dict):
+        raise VerifyError("the statement's policy.document is not an object")
+    if canonical_sha256(doc) != h:
+        raise VerifyError("the statement's policy.document is not the document policy.hash is of")
+    return h, doc
+
+
+def receipt_against_statement(receipt_body: dict, statement: dict) -> str:
+    """A verified receipt's `policy_hash` against the verified statement for the same caller
+    (specs/02 §5, specs/03 §2 step 6, OAA 1.5). Returns `matches`; `not compared` (one of them names
+    no policy); `statement older` (signed before the receipt: ask for a fresh statement and compare
+    again); `another configuration` (the config_hash differs: they cannot be compared); `another
+    version` (the gateway's `ver` differs: a release may compute the hash another way). Raises when
+    a statement signed at or after the receipt names another policy under the same configuration
+    and version."""
+    stated, _doc = statement_policy(statement)
+    ph = receipt_body.get("policy_hash")
+    if stated is None or ph is None:
+        return "not compared"
+    if ph == stated:
+        return "matches"
+    try:
+        older = int(statement.get("ts")) < int(receipt_body.get("ts"))
+    except (TypeError, ValueError):
+        older = True
+    if older:
+        return "statement older"
+    if receipt_body.get("config_hash") != statement.get("config_hash"):
+        return "another configuration"
+    if receipt_body.get("ver") != statement.get("ver"):
+        return "another version"
+    raise VerifyError("the receipt names another policy than the statement under the same configuration "
+                      "and version")
+
+
+POLICY_DEFAULTS = {
+    "enabled": True, "action": "block", "fail_closed": True, "rules": {},
+    "require_attestation": False, "require_attested_requests": False, "require_attestation_tools": False,
+    "attestation_max_age_secs": 300, "attestation_fail": "block", "attestation_guard_max_score": 1.0,
+    "attestation_triage": True, "attestation_private_threshold": "confidential",
+    "attestation_private_fallback": "frontier", "client_flag_action": "block", "span_enforcement": False,
+}
+SANDBOX_DEFAULTS = {
+    "require": False, "fail": "block", "evidence": "voucher", "allowed_network_modes": ["none", "proxy", "open"],
+    "egress_allowlist": [], "require_readonly_config": False, "voucher_max_age_secs": 86400,
+    "require_bound_key": False, "allowed_images": [], "exempt_agents": [],
+}
+RULE_DEFAULTS = {"enabled": True, "severity": "medium", "description": "", "examples": []}
+
+
+def policy_object(policy: dict) -> dict:
+    """The document `policy_hash` is of (specs/03 §1, OAA 1.5): every field of the specs/10 §1
+    `policy` object, the profile's values over the defaults of §1, and no other field."""
+    if not isinstance(policy, dict):
+        raise VerifyError("a policy is an object")
+    out = {k: policy.get(k, v) for k, v in POLICY_DEFAULTS.items()}
+    rules = policy.get("rules") or {}
+    if not isinstance(rules, dict):
+        raise VerifyError("a policy's rules are an object")
+    out["rules"] = {name: dict(RULE_DEFAULTS, **(r or {})) for name, r in rules.items()}
+    sandbox = policy.get("sandbox") or {}
+    if not isinstance(sandbox, dict):
+        raise VerifyError("a policy's sandbox is an object")
+    out["sandbox"] = {k: sandbox.get(k, v) for k, v in SANDBOX_DEFAULTS.items()}
+    return out
 
 
 def keeps_private_turns(statement: dict) -> bool:
@@ -2787,6 +2872,8 @@ def main(argv=None) -> int:
     p.add_argument("file")
     p.add_argument("--pubkey", required=True, help="the pinned instance key")
     p.add_argument("--now", type=int, help="check that the statement is recent at this time")
+    p.add_argument("--receipt", action="append", default=[],
+                   help="OAA 1.5: a receipt of the same caller, checked against the policy the statement names")
 
     p = sub.add_parser("voucher", help="verify an sbx1 sandbox voucher")
     p.add_argument("voucher")
@@ -3000,6 +3087,13 @@ def main(argv=None) -> int:
             print(json.dumps(st, indent=2, ensure_ascii=False))
             print("a private turn " + ("never reaches a frontier model" if keeps_private_turns(st)
                                        else "MAY be forwarded to a frontier model"))
+            stated, doc = statement_policy(st)
+            if stated:
+                print(f"policy {stated}" + (" (the document is given, and is of this hash)" if doc is not None
+                                            else " (the hash only)"))
+            for r in a.receipt:
+                facts = verify_receipt(r, a.pubkey, policy=doc)
+                print(f"receipt {facts.get('req') or '(no req)'}: {receipt_against_statement(facts, st)}")
         elif a.cmd == "voucher":
             launchers = dict(item.split("=", 1) for item in a.launcher)
             print(json.dumps(verify_voucher(a.voucher, launchers, a.max_age, a.now), indent=2, ensure_ascii=False))

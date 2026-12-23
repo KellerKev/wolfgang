@@ -685,7 +685,7 @@ def policy_of(cm: dict) -> Callable:
 
 def _policy_problem(facts: dict, policy_of: Optional[Callable]) -> Optional[str]:
     """A receipt's `policy_hash` against the policy the gateway's signed statement names for this
-    caller (OAA 1.5 draft, specs/02 §5). A statement signed before the receipt may predate a change
+    caller (OAA 1.5, specs/02 §5). A statement signed before the receipt may predate a change
     of the configuration or of the gateway itself, so a fresh one is asked for first. Against a
     statement signed at or after the receipt, another policy under the same `config_hash` and the
     same gateway version (`ver`) is the finding; under another `config_hash` or `ver` the two cannot

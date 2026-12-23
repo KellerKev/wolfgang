@@ -13,9 +13,15 @@ adopt [Semantic Versioning](https://semver.org/) from its first tagged release.
   itself) is checked (the document must hash to the hash), and every receipt's `policy_hash` must
   be that hash. A statement signed before the receipt is asked for again first; against one signed
   at or after it, another policy under the same `config_hash` and gateway version is reported
-  (under another configuration or version the two are not compared). With `malgra_require_receipt` such an answer is not
-  used. `/receipts policy` shows the hash and, when given, the document. Nothing changes
-  with a gateway whose statement names no policy.
+  (under another configuration or version the two are not compared). With
+  `malgra_require_receipt` such an answer is not used. `/receipts policy` shows the hash and, when
+  given, the document. Nothing changes with a gateway whose statement names no policy.
+
+### Changed
+
+- The vendored OAA verifier and vectors are refreshed from OAA 1.5.0 (verifier sha256
+  `29eb2fc9…`), and a test holds Wolfgang's own statement and receipt checks to the verdicts of
+  its `governance-statement-1.5.json`.
 
 ## [0.1.9] — 2026-12-23
 

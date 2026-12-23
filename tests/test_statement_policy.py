@@ -266,3 +266,23 @@ def test_the_encrypted_channel_holds_receipts_against_the_statement_too(channels
         _ask(gw_, monkeypatch, require_receipt=True, policy_of=policy_of)
     assert asked == [False, False] and gw_.closed and not gw_.consumed   # signed after it: no refetch
 
+
+
+def test_wolfgang_agrees_with_the_oaa_15_vector():
+    """OAA 1.5.0's governance-statement-1.5.json: Wolfgang's own statement and receipt checks give
+    the reference verifier's verdicts. Every case's policy is accepted, every reject refused, and
+    only the receipt the vector marks as an error is reported (the others match, or are not
+    compared: no policy, another configuration, another version, or a statement older)."""
+    v = json.loads((VEC / "governance-statement-1.5.json").read_text())
+    pub = v["instance_pubkey"]
+    for name, case in v["cases"].items():
+        assert malgra._statement_policy_problem(case["statement"]) is None, name
+    for case in v["reject"]:
+        assert malgra._statement_policy_problem(case["document"]["statement"]), case["reason"]
+    stated = v["cases"]["hash only"]["statement"]
+    held = {"hash": stated["policy"]["hash"], "config_hash": stated["config_hash"],
+            "ts": stated["ts"], "ver": stated["ver"]}
+    for r in v["receipts"]:
+        facts = oaa_verify.verify_receipt(r["receipt"], pub)
+        problem = malgra._policy_problem(facts, lambda refresh=False: held)
+        assert bool(problem) == ("error" in r), r["reason"]
