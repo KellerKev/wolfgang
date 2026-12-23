@@ -620,3 +620,86 @@ def test_receipts_command_audits_a_pruned_ledger_and_a_posture(tmp_path, monkeyp
     assert kind == "success" and "bound to the ledger" in text
     malgra._cmd_receipts(f"posture {doc} --pubkey {'00' * 32}", ctx)
     assert said[-1][0] == "error"
+
+
+# --- OAA 1.2 and 1.4 receipts through Wolfgang's own check (specs/03 §1, §2 steps 6 and 7) -----
+
+R12 = json.loads((VEC / "receipt-1.2.json").read_text())
+R14 = json.loads((VEC / "receipt-1.4.json").read_text())
+
+
+def test_receipt_12_fields_verify_in_wolfgangs_check():
+    """A receipt naming how the caller was identified, the policy hash, the detectors and the
+    hash of the bytes sent verifies, bound to its request; so do the asserted and token forms."""
+    facts = malgra.verify_receipt(R12["receipt"], R12["instance_pubkey"], R12["request"])
+    assert facts == R12["body"]
+    assert (facts["caller_id"], facts["caller_key"]) == ("attested", "pinned")
+    assert malgra.verify_receipt(R12["asserted"], R12["instance_pubkey"])["caller_id"] == "asserted"
+    assert malgra.verify_receipt(R12["token"], R12["instance_pubkey"])["caller_key"] == "resolver"
+
+
+@pytest.mark.parametrize("case", R12["reject"], ids=lambda c: c["reason"])
+def test_receipt_12_bad_fields_are_rejected_by_wolfgang(case):
+    """Every one is validly signed: only the field rules reject it."""
+    assert malgra.verify_receipt(case["receipt"], R12["instance_pubkey"]) is None
+
+
+@pytest.mark.parametrize("name,request_key", [("refusal", "request"), ("caller_refusal", "request"),
+                                              ("pii_refusal", "pii_request"), ("no_policy", "request")])
+def test_receipt_14_refusals_verify_in_wolfgangs_check(name, request_key):
+    facts = malgra.verify_receipt(R14[name], R14["instance_pubkey"], R14[request_key])
+    assert facts is not None and facts["route"] == "none" and "sent_sha256" not in facts
+    if name == "refusal":
+        assert facts == R14["body"]
+    if name == "pii_refusal":
+        assert facts["rule"] == "pii_block" and [d["name"] for d in facts["detectors"]] == ["builtin", "custom"]
+    if name == "no_policy":
+        assert "policy_hash" not in facts
+
+
+@pytest.mark.parametrize("case", R14["reject"], ids=lambda c: c["reason"])
+def test_receipt_14_bad_refusals_are_rejected_by_wolfgang(case):
+    assert malgra.verify_receipt(case["receipt"], R14["instance_pubkey"]) is None
+
+
+def test_refusal_path_keeps_a_14_refusal_and_reports_one_that_names_sent_bytes(app_mod):
+    """check_refusal, what Wolfgang runs on a 403 from the gateway: a 1.4 refusal is verified
+    and kept for `/receipts audit`; one that names bytes sent to a provider is a problem."""
+    key = R14["instance_pubkey"]
+    ok = malgra.check_refusal({"X-Malgra-Receipt": R14["refusal"]}, 403, instance_pubkey=key,
+                              host="gw.example", request=R14["request"])
+    assert ok is None
+    assert R14["refusal"] in audit.kept_receipts("gw.example")
+    sent = next(c for c in R14["reject"] if "bytes sent" in c["reason"])
+    problem = malgra.check_refusal({"X-Malgra-Receipt": sent["receipt"]}, 403, instance_pubkey=key,
+                                   host="gw.example")
+    assert problem and "does not verify" in problem
+    assert sent["receipt"] not in audit.kept_receipts("gw.example")
+
+
+# --- OAA 1.3 key commitments: what Wolfgang follows (specs/01 §7.4, §7.5) ----------------------
+
+KC = json.loads((VEC / "key-commitment" / "expected.json").read_text())
+
+
+def _kc_doc(name):
+    return json.loads((VEC / "key-commitment" / name).read_text())
+
+
+def test_agent_follows_rotations_with_possession_and_refuses_a_resigned_one(tmp_path, monkeypatch):
+    """The gateway's own key document (rotations that carry the new key's possession signature
+    and a commitment to the key after it) is followed from the pinned key; a rotation whose
+    possession signature was made again by the retired key is not."""
+    from wolfgang.plugins import malgra as m
+    keys = KC["keys"]
+    monkeypatch.setattr(m, "_keystore_path", lambda: tmp_path / "malgra_keys.json")
+    monkeypatch.setattr(m.requests, "get", lambda url, **kw: _Served(_kc_doc("instance-keys.json")))
+    assert m.keys_after("https://gw.example", keys["first"]) == [keys["second"], keys["third"]]
+    monkeypatch.setattr(m.requests, "get", lambda url, **kw: _Served(_kc_doc("resigned-rotation.json")))
+    assert m.keys_after("https://gw.example", keys["first"]) == []
+
+
+def test_posture_that_names_its_build_verifies_in_wolfgangs_posture_check():
+    p = json.loads((VEC / "posture-build.json").read_text())
+    body = audit.verify_posture(p, R12["instance_pubkey"])
+    assert "build" in body

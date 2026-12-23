@@ -336,6 +336,15 @@ def verify_receipt(receipt: str, instance_pubkey_hex: str, request: Optional[dic
                 log.warning("malgra: receipt is %s", "bound to another request" if want
                             else "not bound to any request (no request_sha256)")
                 return None
+        # OAA specs/03 §2 steps 6 and 7 (OAA 1.2, 1.4): the caller, policy_hash, detectors and
+        # sent_sha256 fields, where present, are checked by OAA's reference verifier; a refusal
+        # that names bytes sent to a provider is rejected.
+        from . import oaa_verify as _oaa
+        try:
+            _oaa.check_receipt_12(facts)
+        except _oaa.VerifyError as e:
+            log.warning("malgra: receipt rejected: %s", e)
+            return None
         return facts
     except Exception as e:
         log.warning("malgra: receipt verification failed: %s", e)

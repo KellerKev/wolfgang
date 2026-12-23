@@ -346,6 +346,13 @@ A gateway on OAA 1.1 (spec 14 §1) also signs how many ledger records it holds f
   `malgra_require_receipt`, such an answer is refused.
 - A receipt without `records`, from an OAA 1.0 gateway, is accepted as before.
 
+Receipts from a gateway on OAA 1.2 or later can say how the caller was identified (`caller_id`,
+`caller_key`), which policy decided (`policy_hash`), which personal-data detectors ran
+(`detectors`) and, for an answer, the hash of the bytes sent to the provider (`sent_sha256`).
+Wolfgang checks these fields wherever they appear, with OAA's own verifier. A receipt with a
+malformed one does not verify, and neither does a refusal that names bytes sent to a provider,
+since a refused request sends nothing (OAA 1.4).
+
 `/receipts audit` reports how many kept receipts the ledger backs with exactly the records they
 count.
 

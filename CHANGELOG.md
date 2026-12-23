@@ -4,6 +4,25 @@ All notable changes to Wolfgang are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to
 adopt [Semantic Versioning](https://semver.org/) from its first tagged release.
 
+## Unreleased
+
+### Changed
+
+- The vendored OAA verifier and vectors are refreshed from OAA 1.4.0 (they were from 1.1).
+
+### Fixed
+
+- Receipts are checked against the OAA 1.2 and 1.4 field rules: `caller_id` and `caller_key`
+  must be values OAA names, `policy_hash` and `sent_sha256` must be 64 lowercase hex characters,
+  `detectors` must be a list of named objects, and a refusal must not name bytes sent to a
+  provider. Wolfgang used to accept such receipts as verified.
+
+### Added
+
+- Tests that run the OAA 1.2 and 1.4 receipt vectors through Wolfgang's own receipt and refusal
+  checks, the OAA 1.3 key-commitment vectors through its ledger audit and key-rotation
+  following, and the posture-with-build vector through its posture check.
+
 ## [0.1.8] — 2026-12-17
 
 ### Fixed

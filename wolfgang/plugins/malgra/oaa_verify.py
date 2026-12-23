@@ -2,21 +2,26 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Kevin Keller
 """Offline verifier for Open Agent Attestation (OAA): decision records, receipts, posture attestations,
-sandbox vouchers, request attestations and evidence packs.
+sandbox vouchers, request attestations, evidence packs, witnessed checkpoints, the ledger's Merkle
+tree and COSE envelopes.
 
 Implements the verification procedures of the OAA specifications
 (../specs) and nothing else: no network access, no gateway code. The only
 dependency is `cryptography`.
 
     python oaa_verify.py ledger audit.jsonl --pubkey <hex> [--allow-gaps | --tenant <id>] [--rotations keys.json]
-    python oaa_verify.py receipt '<v1.…>' --pubkey <hex>
+    python oaa_verify.py receipt '<v1.…>' --pubkey <hex> [--request req.json] [--policy policy.json] [--sent sent.bin]
     python oaa_verify.py audit audit.jsonl --receipts receipts.txt --pubkey <hex> [--tenant <id>]
-    python oaa_verify.py attestation attestation.json --pubkey <hex> [--ledger audit.jsonl]
+    python oaa_verify.py attestation attestation.json --pubkey <hex> [--ledger audit.jsonl] [--binary <file>]
     python oaa_verify.py voucher '<sbx1.…>' --launcher <id>=<hex> [--now <unix>]
     python oaa_verify.py request-attestation '<jwt>' --key agent.pub.pem --body body.json \
         [--aud <audience>] [--launcher <id>=<hex>] [--now <unix>]
     python oaa_verify.py request-attestation '<jwt>' --key agent.pub.pem --tool <name> --args args.json
     python oaa_verify.py pack pack.json --pubkey <hex> [--tenant <id>] [--ledger audit.jsonl]
+    python oaa_verify.py tree audit.jsonl --pubkey <hex> --checkpoints checkpoints.txt --witness <vkey> [--need 2]
+    python oaa_verify.py inclusion proof.json --checkpoint checkpoint.txt --pubkey <hex> [--receipt '<v1.…>']
+    python oaa_verify.py consistency proof.json --old old.txt --new new.txt --pubkey <hex>
+    python oaa_verify.py cose receipt.cose --pubkey <hex> [--log <log name>]
 
 Exit code 0 means verified; 1 means a check failed (the reason is printed);
 2 means the input could not be read.
@@ -205,6 +210,13 @@ class LedgerReport:
     # what the verifier wants a reader to know without failing (specs/12 §3.1, pending deletions,
     # restores)
     notes: list = field(default_factory=list)
+    # OAA 1.3 (specs/01 §7.4): the commitment to its successor that the key at the head is under
+    commitment: str | None = None
+    # (first seq, last seq, seq of the rotation) of records a rotation after a compromise does not
+    # vouch for (specs/01 §7.5)
+    not_vouched: list = field(default_factory=list)
+    # (key, seq of the rotation, last seq vouched for) of keys reported compromised (specs/01 §7.5)
+    compromised: list = field(default_factory=list)
 
 
 def record_hash(rec: dict) -> str:
@@ -214,6 +226,8 @@ def record_hash(rec: dict) -> str:
 
 # ------------------------------------------------------------ key rotation
 KEY_ROTATED = "key_rotated"
+KEY_COMMITTED = "key_committed"        # specs/01 §7.4
+COMMITMENT_STATED = "commitment stated by a key document"   # never a ledger record: see load_rotations
 LEDGER_PRUNED = "ledger_pruned"        # specs/12 §4
 TENANT_PRUNED = "tenant_pruned"
 LEDGER_RESTORED = "ledger_restored"    # specs/01 §3.1
@@ -229,10 +243,133 @@ class Rotation:
     seq: int
     old: str
     new: str
+    commits: str | None = None   # `next_pubkey_sha256`: the commitment to the key after `new` (§7.4)
+    possessed: bool = False      # the new key signed for itself (`possession`, §7.4)
+    vouched: int | None = None   # a rotation after a compromise: the last seq vouched for (§7.5)
+    ts: int | None = None        # when the record was written: what the old key signs later is undated
 
 
 def _is_key_hex(s) -> bool:
     return isinstance(s, str) and len(s) == 64 and all(c in "0123456789abcdefABCDEF" for c in s)
+
+
+def key_commitment(pubkey_hex: str) -> str:
+    """What a gateway commits to before it rotates: SHA-256 of the next public key's 32 bytes."""
+    return hashlib.sha256(bytes.fromhex(pubkey_hex)).hexdigest()
+
+
+def possession_message(rec: dict) -> bytes:
+    """What the NEW key signs in a rotation record's `possession` (specs/01 §7.4): the whole record
+    it takes part in, without `possession`, `hash` and `sig`. Both keys therefore sign the same
+    statement: where the rotation stands in the ledger, the commitment for the key after it and
+    what is said about a compromise. The holder of the old key alone cannot change any of it."""
+    body = {k: v for k, v in rec.items() if k not in ("possession", "hash", "sig")}
+    return canonical({"kind": "key_possession", "record": body}).encode("utf-8")
+
+
+def commitment_of(rec: dict) -> tuple:
+    """Read one `key_committed` record on its own: (seq, the key that committed, the hash it
+    committed to). Its hash must be the hash of its body and its signature must verify with the
+    `pubkey` it names."""
+    if not isinstance(rec, dict) or rec.get("action") != KEY_COMMITTED:
+        raise VerifyError("not a key_committed record")
+    seq, key, nxt = rec.get("seq"), rec.get("pubkey"), rec.get("next_pubkey_sha256")
+    if isinstance(seq, bool) or not isinstance(seq, int) or seq < 0:
+        raise VerifyError("commitment record without seq")
+    if not (_is_key_hex(key) and _is_key_hex(nxt)):
+        raise VerifyError(f"commitment record at seq {seq} names no pubkey / next_pubkey_sha256")
+    h, sig = rec.get("hash"), rec.get("sig")
+    if not isinstance(h, str) or not isinstance(sig, str) or record_hash(rec) != h.lower():
+        raise VerifyError(f"commitment record at seq {seq}: hash mismatch")
+    if not ed25519_ok(key, h.encode("ascii"), sig):
+        raise VerifyError(f"commitment record at seq {seq} is not signed with the key it names")
+    return seq, key.lower(), nxt.lower()
+
+
+def key_commitments(keys: list, rots: list, records) -> tuple:
+    """({key: the hash of its successor it is committed to}, {key: the seq at which that was
+    stated}) (specs/01 §7.4), from the rotation records (a rotation commits the key it introduces)
+    and from `key_committed` records given apart from a ledger. A commitment that a key document
+    states is one the verifier pinned: its seq is -1, before every record. A key has one
+    commitment: a second, different one is an error."""
+    commits = {r.new: r.commits for r in rots if r.commits is not None}
+    since = {r.new: r.seq for r in rots if r.commits is not None}
+    for rec in records or []:
+        if isinstance(rec, dict) and rec.get("action") == COMMITMENT_STATED:
+            # what a key document says of its current key (load_rotations): not a ledger record
+            ckey, chash = str(rec.get("pubkey") or "").lower(), str(rec.get("next_pubkey_sha256") or "").lower()
+            if not _is_key_hex(ckey) or not _is_key_hex(chash):
+                raise VerifyError("the key document's next_pubkey_sha256 is not a hash")
+            if ckey in keys:
+                if commits.setdefault(ckey, chash) != chash:
+                    raise VerifyError("the key document states another commitment for its current key than "
+                                      "the records do")
+                since[ckey] = -1
+        if isinstance(rec, dict) and rec.get("action") == KEY_COMMITTED:
+            cseq, ckey, chash = commitment_of(rec)
+            if ckey not in keys or keys[sum(1 for r in rots if r.seq < cseq)] != ckey:
+                raise VerifyError(f"commitment record at seq {cseq} is not of the key in use there")
+            if commits.setdefault(ckey, chash) != chash:
+                raise VerifyError(f"commitment record at seq {cseq} commits the key to a second, "
+                                  "different successor")
+            since[ckey] = min(since.get(ckey, cseq), cseq)
+    return commits, since
+
+
+def _fulfils(r: "Rotation", commitment: str) -> None:
+    if key_commitment(r.new) != commitment:
+        raise VerifyError(f"rotation at seq {r.seq} goes to another key than the one committed to in advance")
+    if not r.possessed:
+        raise VerifyError(f"rotation at seq {r.seq} fulfils a commitment without the new key's own signature "
+                          "(possession)")
+
+
+def check_commitments(rots: list, commits: dict) -> None:
+    """specs/01 §7.4 rule 2, for every rotation known, wherever its record and the commitment came
+    from (the ledger, a document, a pin): a committed key rotates only to what it committed to."""
+    for r in rots:
+        if r.old in commits:
+            _fulfils(r, commits[r.old])
+
+
+def compromise_reports(rots: list, commits: dict, since: dict) -> tuple:
+    """({old key: its rotation} for the reports of a compromise that count, notes on the ones that
+    do not) (specs/01 §7.5). A report counts when the rotation fulfils a commitment that was
+    stated at or before the last record it vouches for, or that the verifier pinned: a commitment
+    made among the records the report disowns may be the thief's own."""
+    honoured, notes = {}, []
+    for r in rots:
+        if r.vouched is None:
+            continue
+        if r.old not in commits:
+            notes.append(f"the rotation at seq {r.seq} reports its old key as compromised, but that key was under "
+                         "no commitment: the report proves nothing about who wrote it (specs/01 §7.3)")
+        elif since.get(r.old, r.seq) > r.vouched:
+            notes.append(f"the rotation at seq {r.seq} reports its old key as compromised and vouches for the "
+                         f"records through seq {r.vouched}, but the commitment it fulfils was made after that "
+                         f"(seq {since.get(r.old, r.seq)}), by whoever held the key then: the report proves "
+                         "nothing about who wrote it (specs/01 §7.5)")
+        else:
+            honoured[r.old] = r
+    return honoured, notes
+
+
+def key_state(pinned: str, records, strict: bool = False) -> tuple:
+    """(keys, rotations, index of the pinned key, commitments, where each was stated) from the
+    records given with a piece of evidence: `key_rotated` and `key_committed` records and what a
+    key document states (load_rotations). Every rotation must fulfil the commitment its old key
+    is under. With `strict`, anything else among the records is an error."""
+    found = []
+    for rec in records or []:
+        action = rec.get("action") if isinstance(rec, dict) else None
+        if action == KEY_ROTATED:
+            found.append(rotation_of(rec))
+        elif strict and action not in (KEY_COMMITTED, COMMITMENT_STATED):
+            raise VerifyError("not a key_rotated or key_committed record")
+    keys, rots, at = key_history(pinned, found)
+    commits, since = key_commitments(keys, rots, records)
+    check_commitments(rots, commits)
+    return keys, rots, at, commits, since
 
 
 def rotation_of(rec: dict) -> Rotation:
@@ -257,7 +394,27 @@ def rotation_of(rec: dict) -> Rotation:
         raise VerifyError(f"rotation record at seq {seq}: hash mismatch")
     if not ed25519_ok(old, h.encode("ascii"), sig):
         raise VerifyError(f"rotation record at seq {seq} is not signed with the old key it names")
-    return Rotation(seq, old, new)
+    # OAA 1.3 (specs/01 §7.4, §7.5): the new key's own signature, the commitment to the key after
+    # it, and what the operator vouches for after a compromise
+    commits, poss, possessed, vouched = rec.get("next_pubkey_sha256"), rec.get("possession"), False, None
+    if commits is not None and not _is_key_hex(commits):
+        raise VerifyError(f"rotation record at seq {seq}: next_pubkey_sha256 is not a hash")
+    if poss is not None:
+        if not isinstance(poss, str) or not ed25519_ok(new, possession_message(rec), poss):
+            raise VerifyError(f"rotation record at seq {seq}: the new key did not sign for itself "
+                              "(possession invalid)")
+        possessed = True
+    if rec.get("compromised") is True:
+        vouched = rec.get("vouched_through_seq")
+        if isinstance(vouched, bool) or not isinstance(vouched, int) or not -1 <= vouched < seq:
+            raise VerifyError(f"rotation record at seq {seq} reports a compromise without a "
+                              "vouched_through_seq before it")
+    elif "compromised" in rec or "vouched_through_seq" in rec:
+        raise VerifyError(f"rotation record at seq {seq}: compromised is `true` with a vouched_through_seq, "
+                          "or both are absent")
+    ts = rec.get("ts")
+    return Rotation(seq, old, new, commits.lower() if commits else None, possessed, vouched,
+                    ts if isinstance(ts, int) and not isinstance(ts, bool) else None)
 
 
 def key_history(pinned: str, rotations) -> tuple:
@@ -276,20 +433,31 @@ def key_history(pinned: str, rotations) -> tuple:
         if r.new in keys:
             raise VerifyError(f"rotation at seq {r.seq} returns to a key that was used before")
         keys.append(r.new)
+    for a, b in zip(rots, rots[1:]):          # specs/01 §7.4: a rotation that commits binds the next one
+        if a.commits is not None:
+            _fulfils(b, a.commits)
     if pinned not in keys:
         raise VerifyError("the pinned key is not in this ledger's key history")
     return keys, rots, keys.index(pinned)
 
 
-def load_rotations(text: str) -> list:
-    """Rotation records from a file: the document of `GET /v1/instance-keys`, a JSON array, or
-    one record per line."""
+def load_rotations(text: str, instance_id: str | None = None) -> list:
+    """Rotation records from a file: the document of `GET /v1/instance-keys` (or the operator's
+    published one), a JSON array, or one record per line. From a document also its `key_committed`
+    records and the commitment it states for its current key (specs/01 §7.4): give the document
+    you pin from, because that commitment is taken on its word."""
     try:
         doc = loads_strict(text)
     except ValueError:
         doc = None
+    if isinstance(doc, dict) and isinstance(doc.get("instances"), dict):
+        doc = _instance_doc(doc, instance_id)
     if isinstance(doc, dict) and "rotations" in doc:
-        return list(doc["rotations"] or [])
+        out = list(doc["rotations"] or []) + list(doc.get("commitments") or [])
+        if doc.get("next_pubkey_sha256") is not None:
+            out.append({"action": COMMITMENT_STATED, "pubkey": doc.get("current"),
+                        "next_pubkey_sha256": doc["next_pubkey_sha256"]})
+        return out
     if isinstance(doc, list):
         return doc
     if isinstance(doc, dict):
@@ -303,7 +471,8 @@ def _instance_doc(doc, instance_id: str | None) -> dict:
         inst = doc["instances"]
         if instance_id is None:
             if len(inst) != 1:
-                raise VerifyError("the operator lists several instances: name one (--instance)")
+                raise VerifyError("the document lists several instances: name one (--instance), or give "
+                                  "that instance's own document")
             return next(iter(inst.values()))
         if instance_id not in inst:
             raise VerifyError(f"the operator does not list instance {instance_id!r}")
@@ -337,8 +506,18 @@ def check_operator_keys(operator_text: str, gateway_text: str, instance_id: str 
         raise VerifyError("the operator's next key is not a new key")
     gw = _instance_doc(loads_strict(gateway_text), None)
     gw_current, gw_keys = _doc_current(gw)
+    # OAA 1.3 (specs/01 §7.4): the commitment the current key is under, as each side states it
+    op_c, gw_c = op_doc.get("next_pubkey_sha256"), gw.get("next_pubkey_sha256")
+    for who, c in (("operator", op_c), ("gateway", gw_c)):
+        if c is not None and not _is_key_hex(c):
+            raise VerifyError(f"the {who}'s next_pubkey_sha256 is not a hash")
+    if nxt and op_c and key_commitment(nxt) != op_c.lower():
+        raise VerifyError("the operator's next key is not the one its document commits to")
     if gw_current == op_current:
-        return {"pinned": op_current, "current": gw_current, "status": "agrees", "next": nxt or None}
+        if op_c and gw_c and op_c.lower() != gw_c.lower():
+            raise VerifyError("operator and gateway state different commitments for the current key")
+        return {"pinned": op_current, "current": gw_current, "status": "agrees", "next": nxt or None,
+                "commitment": (op_c or gw_c or "").lower() or None}
     if op_current in gw_keys and gw_keys.index(op_current) < gw_keys.index(gw_current):
         return {"pinned": op_current, "current": gw_current, "status": "operator document behind",
                 "rotations": gw_keys.index(gw_current) - gw_keys.index(op_current)}
@@ -400,8 +579,9 @@ def verify_ledger(lines, pubkey_hex: str | None = None, allow_gaps: bool = False
                                                     "was recorded")
             start = fs
     keys, rots, pinned_at = [], [], 0
+    commits: dict = {}         # key -> the hash of its successor it is committed to (specs/01 §7.4)
+    since: dict = {}           # key -> the seq at which that commitment was stated (-1: pinned)
     if pubkey_hex is not None:
-        found = []
         candidates = list(rotations or [])
         for line in lines:
             if KEY_ROTATED in line:
@@ -410,10 +590,10 @@ def verify_ledger(lines, pubkey_hex: str | None = None, allow_gaps: bool = False
                 except ValueError:
                     pass                      # reported by the main pass
         try:
-            for rec in candidates:
-                if isinstance(rec, dict) and rec.get("action") == KEY_ROTATED:
-                    found.append(rotation_of(rec))
-            keys, rots, pinned_at = key_history(pubkey_hex, found)
+            # commitments (specs/01 §7.4): a key is under the one its rotation record states and
+            # under the `key_committed` records it signed, given here or found in the file; every
+            # rotation known, in the file or given with it, must fulfil the one its old key is under
+            keys, rots, pinned_at, commits, since = key_state(pubkey_hex, candidates)
         except VerifyError as e:
             return LedgerReport(False, 0, error=f"key rotation: {e}")
     earlier_seen = anchored = False
@@ -504,8 +684,31 @@ def verify_ledger(lines, pubkey_hex: str | None = None, allow_gaps: bool = False
                 return fail(f"seq {seq} lacks prev_ts after records that carry it")
             no_prev_ts.append(seq)
         action = rec.get("action")
-        if action in (LEDGER_PRUNED, LEDGER_RESTORED) and rec.get("tenant") is not None:
+        if action in (LEDGER_PRUNED, LEDGER_RESTORED, KEY_COMMITTED) and rec.get("tenant") is not None:
             return fail(f"seq {seq}: a {action} record names a tenant")
+        if pubkey_hex is not None and action == KEY_COMMITTED:
+            # specs/01 §7.4: one commitment per key; the first one stands
+            ckey, chash = rec.get("pubkey"), rec.get("next_pubkey_sha256")
+            if not _is_key_hex(ckey) or ckey.lower() != keys[epoch]:
+                return fail(f"seq {seq}: the key_committed record does not name the key that signs it")
+            if not _is_key_hex(chash):
+                return fail(f"seq {seq}: the key_committed record's next_pubkey_sha256 is not a hash")
+            if commits.setdefault(keys[epoch], chash.lower()) != chash.lower():
+                return fail(f"seq {seq}: a second, different commitment under one key (the first one stands)")
+            since[keys[epoch]] = min(since.get(keys[epoch], seq), seq)
+        if pubkey_hex is not None and action == LEDGER_PRUNED and rec.get("next_pubkey_sha256") is not None:
+            # specs/01 §7.4: a deletion carries the commitment in force past the record that made it
+            chash = rec["next_pubkey_sha256"]
+            if not _is_key_hex(chash):
+                return fail(f"seq {seq}: the ledger_pruned record's next_pubkey_sha256 is not a hash")
+            if commits.setdefault(keys[epoch], chash.lower()) != chash.lower():
+                return fail(f"seq {seq}: the deletion states another commitment than the one the key is under")
+            since.setdefault(keys[epoch], seq)
+        if pubkey_hex is not None and action == KEY_ROTATED and keys[epoch] in commits:
+            try:
+                _fulfils(next(r for r in rots if r.seq == seq), commits[keys[epoch]])
+            except VerifyError as e:
+                return fail(str(e))
         if action == LEDGER_RESTORED:
             rt, lt = rec.get("restored_through_seq"), rec.get("lost_through_seq")
             if not _int(rt) or rt != seq - 1:
@@ -583,9 +786,22 @@ def verify_ledger(lines, pubkey_hex: str | None = None, allow_gaps: bool = False
         return LedgerReport(False, count, head_seq=last[0], keys=keys,
                             error="no record in this file is signed with the pinned key or a later one: "
                                   "nothing ties the earlier records to it")
+    try:                           # commitments learned in the file bind rotations given with it too
+        check_commitments(rots, commits)
+    except VerifyError as e:
+        return LedgerReport(False, count, head_seq=last[0], keys=keys, error=f"key rotation: {e}")
     tenant_range = None
-    notes: list = []
     pruned = None
+    not_vouched: list = []
+    honoured, notes = compromise_reports(rots, commits, since)   # specs/01 §7.5
+    for r in honoured.values():
+        if r.vouched + 1 < r.seq:
+            not_vouched.append((r.vouched + 1, r.seq - 1, r.seq))
+        notes.append(f"the key in use until seq {r.seq} was reported compromised: the operator vouches for the "
+                     f"records through seq {r.vouched}"
+                     + (f"; seq {r.vouched + 1} to {r.seq - 1} are not vouched for" if r.vouched + 1 < r.seq else ""))
+    if commits and keys and keys[-1] not in commits:
+        notes.append("the key in use at the head is under no commitment to its successor (specs/01 §7.4)")
     for r in restores:
         when = time.strftime("%Y-%m-%d", time.gmtime(r["ts"])) if _int(r.get("ts")) else "?"
         lost = (f"seq {r['restored_through_seq'] + 1} to {r['lost_through_seq']}" if _int(r.get("lost_through_seq"))
@@ -612,7 +828,9 @@ def verify_ledger(lines, pubkey_hex: str | None = None, allow_gaps: bool = False
         if err:
             return LedgerReport(False, count, head_seq=last[0], keys=keys, first_seq=start, error=err)
     return LedgerReport(True, count, head_seq=last[0], head_hash=last[1].lower(), tenant_range=tenant_range,
-                        keys=keys, first_seq=first_rec["seq"], pruned=pruned, notes=notes)
+                        keys=keys, first_seq=first_rec["seq"], pruned=pruned, notes=notes,
+                        commitment=commits.get(keys[-1]) if keys else None, not_vouched=not_vouched,
+                        compromised=[(k, r.seq, r.vouched) for k, r in honoured.items()])
 
 
 def _int(v) -> bool:
@@ -712,8 +930,55 @@ def _retained_ledger(first: dict, start: int, prunes: list, firsts: dict, tprune
 
 
 # -------------------------------------------------------------- receipts
-def verify_receipt(receipt: str, pubkey_hex: str, request=None) -> dict:
-    """Verify an `X-Malgra-Receipt` (specs/03); return its facts."""
+CALLER_IDS = ("attested", "token", "asserted")
+CALLER_KEYS = ("pinned", "resolver")
+
+
+def _hex64(v) -> bool:
+    return isinstance(v, str) and len(v) == 64 and all(c in "0123456789abcdef" for c in v)
+
+
+def check_receipt_12(facts: dict, policy=None, sent: bytes | None = None) -> None:
+    """The OAA 1.2 fields of a receipt (specs/03 §2 step 6), where present. `policy`: the policy
+    document the holder has, checked against `policy_hash`; `sent`: the bytes sent to the provider,
+    checked against `sent_sha256`. From OAA 1.4 (step 7) a refusal may name its policy and,
+    for a `pii_block`, its detectors, checked as an answer's; it never names bytes sent."""
+    refusal = facts.get("route") == "none"
+    if refusal and "sent_sha256" in facts:
+        raise VerifyError("sent_sha256 on a refusal: a refused request sends nothing to a provider")
+    cid = facts.get("caller_id")
+    if cid is not None and cid not in CALLER_IDS:
+        raise VerifyError(f"caller_id '{cid}' is not attested, token or asserted")
+    if "caller_key" in facts:
+        if cid not in ("attested", "token"):
+            raise VerifyError("caller_key on a receipt whose caller_id is not attested or token")
+        if facts["caller_key"] not in CALLER_KEYS:
+            raise VerifyError(f"caller_key '{facts['caller_key']}' is not pinned or resolver")
+    elif cid in ("attested", "token"):
+        raise VerifyError(f"caller_id {cid} without caller_key")
+    for f in ("policy_hash", "sent_sha256"):
+        if f in facts and not _hex64(facts[f]):
+            raise VerifyError(f"{f} is not 64 lowercase hex characters")
+    if "detectors" in facts:
+        d = facts["detectors"]
+        if not isinstance(d, list) or not all(isinstance(x, dict) and isinstance(x.get("name"), str) for x in d):
+            raise VerifyError("detectors is not an array of objects with a name")
+    if policy is not None:
+        if "policy_hash" not in facts:
+            raise VerifyError("the receipt names no policy_hash to check the policy against"
+                              + (" (a refusal names it from OAA 1.4 on, and only when a policy governed the caller)" if refusal else ""))
+        if facts["policy_hash"] != canonical_sha256(policy):
+            raise VerifyError("the receipt's policy_hash is not of this policy document")
+    if sent is not None:
+        if "sent_sha256" not in facts:
+            raise VerifyError("the receipt names no sent_sha256 to check the sent bytes against")
+        if facts["sent_sha256"] != hashlib.sha256(sent).hexdigest():
+            raise VerifyError("the receipt's sent_sha256 is not of these bytes")
+
+
+def verify_receipt(receipt: str, pubkey_hex: str, request=None, policy=None, sent: bytes | None = None) -> dict:
+    """Verify a receipt (`OAA-Receipt`, earlier `X-Malgra-Receipt`; specs/03); return its facts. With `policy` (the policy document)
+    and `sent` (the bytes sent to the provider) also the OAA 1.2 hashes that name them."""
     parts = receipt.strip().split(".")
     if len(parts) != 3:
         raise VerifyError("receipt is not <version>.<body>.<sig>")
@@ -733,6 +998,7 @@ def verify_receipt(receipt: str, pubkey_hex: str, request=None) -> dict:
         raise VerifyError("not a receipt: the signed body has no route and policy")
     if request is not None and facts.get("request_sha256") != canonical_sha256(request):
         raise VerifyError("the receipt is not for this request (request_sha256)")
+    check_receipt_12(facts, policy, sent)
     return facts
 
 
@@ -748,6 +1014,7 @@ class AuditReport:
     records_checked: int = 0    # receipts whose `records` count the ledger backs (specs/14 §1)
     tenant_range: tuple | None = None
     problems: list = field(default_factory=list)
+    notes: list = field(default_factory=list)
 
 
 def _receipt_key(receipt: str, keys: list, rots: list) -> str:
@@ -809,12 +1076,17 @@ def audit_receipts(lines, receipts, pubkey_hex: str, allow_gaps: bool = False,
     restores = [r for r in (loads_strict(ln) for ln in lines if LEDGER_RESTORED in ln)
                 if isinstance(r, dict) and r.get("action") == LEDGER_RESTORED]
     rep = AuditReport(True, tenant_range=led.tenant_range)
+    reported = {k: at for k, at, _ in led.compromised}
+    under_reported: dict = {}
     for i, receipt in enumerate(receipts, 1):
         try:
-            facts = verify_receipt(receipt, _receipt_key(receipt, led.keys or [pubkey_hex], rots))
+            rkey = _receipt_key(receipt, led.keys or [pubkey_hex], rots)
+            facts = verify_receipt(receipt, rkey)
         except VerifyError as e:
             rep.problems.append(f"receipt {i}: {e}")
             continue
+        if rkey in reported:
+            under_reported[reported[rkey]] = under_reported.get(reported[rkey], 0) + 1
         if _lost_in_restore(facts, restores, by_seq):
             rep.lost_in_restore += 1
             continue
@@ -840,6 +1112,11 @@ def audit_receipts(lines, receipts, pubkey_hex: str, allow_gaps: bool = False,
         if not isinstance(seq, int) or not isinstance(want, str):
             rep.skipped += 1
             rep.before_retained += before
+            continue
+        hit = next((x for x in led.not_vouched if x[0] <= seq <= x[1]), None)
+        if hit is not None:            # specs/01 §7.5
+            rep.problems.append(f"receipt {i}: it pins seq {seq}, which the operator does not vouch for after "
+                                f"the compromise reported at seq {hit[2]}")
             continue
         got = by_seq.get(seq)
         if got is None and retained and seq < low:
@@ -879,6 +1156,10 @@ def audit_receipts(lines, receipts, pubkey_hex: str, allow_gaps: bool = False,
                     rep.problems.append(f"receipt {i}: the ledger holds {have} record(s) of request "
                                         f"{facts['req']} up to seq {seq}, the receipt counts only {n}")
         rep.problems.extend(f"receipt {i}: {p}" for p in receipt_records_problems(facts))
+    for at, n in sorted(under_reported.items()):   # specs/01 §7.5
+        rep.notes.append(f"{n} receipt(s) are signed with the key reported compromised at seq {at}. Whoever held "
+                         "that key can still sign a receipt that pins a genuine head: such a receipt counts for "
+                         "what the ledger's own records of its request confirm, not for what only it says")
     rep.ok = not rep.problems
     return rep
 
@@ -972,6 +1253,26 @@ def _keys_at(seq: int, keys: list, rots: list) -> list:
         return list(keys)
     a, b = keys[sum(1 for r in rots if r.seq < seq)], keys[sum(1 for r in rots if r.seq <= seq)]
     return [a] if a == b else [a, b]
+
+
+def _from_pinned(candidates: list, keys: list, at: int, what: str) -> list:
+    """Those of `candidates` that the pinned key leads to. Rotation records lead forward from a
+    pinned key, never back (specs/01 §7.2)."""
+    ok = [k for k in candidates if k in keys[at:]]
+    if not ok:
+        raise VerifyError(f"{what} is from before the pinned key came into use: rotation records do not lead "
+                          "back to it")
+    return ok
+
+
+def _undated_after_retirement(key: str, rots: list, times) -> "Rotation | None":
+    """The rotation that retired `key`, when nothing dates a signature of that key before it: no
+    trusted witness's time in `times` is earlier than the rotation record. Whoever kept the old
+    private key can make such a signature at any time (specs/01 §7.5, specs/16 §9)."""
+    r = next((r for r in rots if r.old == key), None)
+    if r is None or (r.ts is not None and any(t < r.ts for t in times)):
+        return None
+    return r
 
 
 def verify_cosignature(doc: dict, witnesses: dict, gateway_keys: list | None = None) -> dict:
@@ -1119,6 +1420,783 @@ def load_cosignatures(text: str) -> list:
     return [loads_strict(ln) for ln in text.splitlines() if ln.strip()]
 
 
+# ------------------------------------------- the ledger as a Merkle tree (specs/16, OAA 1.3)
+# The tree is RFC 6962 / RFC 9162 §2.1 over the records' hashes; checkpoints, cosignatures and the
+# witness protocol are C2SP's (c2sp.org/signed-note, tlog-checkpoint, tlog-cosignature,
+# tlog-witness), so a witness that serves other transparency logs can serve an OAA ledger.
+EMPTY_TREE_ROOT = hashlib.sha256(b"").digest()
+NOTE_ED25519 = 0x01              # the log's own signature on a checkpoint
+NOTE_COSIGNATURE_ED25519 = 0x04  # a timestamped witness cosignature
+NOTE_COSIGNATURE_MLDSA44 = 0x06  # named so it can be told apart; not checked by this verifier
+
+
+def leaf_hash(entry: bytes) -> bytes:
+    return hashlib.sha256(b"\x00" + entry).digest()
+
+
+def node_hash(left: bytes, right: bytes) -> bytes:
+    return hashlib.sha256(b"\x01" + left + right).digest()
+
+
+def _peak_sizes(size: int) -> list:
+    """The sizes of the perfect subtrees that cover `size` leaves, largest (leftmost) first."""
+    return [1 << b for b in range(size.bit_length() - 1, -1, -1) if size >> b & 1]
+
+
+class Tree:
+    """A tree as its compact range: the roots of the perfect subtrees that cover its leaves,
+    leftmost first. It grows a leaf at a time and can start from the peaks a `ledger_pruned`
+    record states for the deleted part (specs/16 §6)."""
+
+    def __init__(self, peaks=None, size: int = 0):
+        sizes = _peak_sizes(size)
+        peaks = list(peaks or [])
+        if len(peaks) != len(sizes) or any(not isinstance(p, bytes) or len(p) != 32 for p in peaks):
+            raise VerifyError(f"a tree of {size} leaves has {len(sizes)} peak(s) of 32 bytes, got {len(peaks)}")
+        self.size = size
+        self._stack = list(zip(peaks, sizes))
+
+    def add(self, entry: bytes) -> None:
+        h, n = leaf_hash(entry), 1
+        while self._stack and self._stack[-1][1] == n:
+            h, n = node_hash(self._stack.pop()[0], h), n * 2
+        self._stack.append((h, n))
+        self.size += 1
+
+    def root(self) -> bytes:
+        if not self._stack:
+            return EMPTY_TREE_ROOT
+        h = self._stack[-1][0]
+        for left, _ in reversed(self._stack[:-1]):
+            h = node_hash(left, h)
+        return h
+
+    def peaks(self) -> list:
+        return [h for h, _ in self._stack]
+
+
+def tree_root(entries) -> bytes:
+    t = Tree()
+    for e in entries:
+        t.add(e)
+    return t.root()
+
+
+def _split(n: int) -> int:
+    """The largest power of two smaller than n (n > 1)."""
+    return 1 << ((n - 1).bit_length() - 1)
+
+
+def _subtree(lh: list, lo: int, hi: int) -> bytes:
+    if hi - lo == 1:
+        return lh[lo]
+    k = _split(hi - lo)
+    return node_hash(_subtree(lh, lo, lo + k), _subtree(lh, lo + k, hi))
+
+
+def inclusion_proof(entries, index: int, size: int) -> list:
+    """RFC 9162 §2.1.3.1: the audit path of leaf `index` in the tree of the first `size` entries."""
+    if not 0 <= index < size <= len(entries):
+        raise VerifyError("inclusion proof: index or size out of range")
+    lh = [leaf_hash(e) for e in entries[:size]]
+
+    def path(m: int, lo: int, hi: int) -> list:
+        if hi - lo == 1:
+            return []
+        k = _split(hi - lo)
+        if m < k:
+            return path(m, lo, lo + k) + [_subtree(lh, lo + k, hi)]
+        return path(m - k, lo + k, hi) + [_subtree(lh, lo, lo + k)]
+    return path(index, 0, size)
+
+
+def consistency_proof(entries, old: int, new: int) -> list:
+    """RFC 9162 §2.1.4.1: the proof that the tree of the first `old` entries is a prefix of the
+    tree of the first `new`. Empty when `old` is 0 or equals `new`."""
+    if not 0 <= old <= new <= len(entries):
+        raise VerifyError("consistency proof: sizes out of range")
+    if old in (0, new):
+        return []
+    lh = [leaf_hash(e) for e in entries[:new]]
+
+    def sub(m: int, lo: int, hi: int, whole: bool) -> list:
+        if m == hi - lo:
+            return [] if whole else [_subtree(lh, lo, hi)]
+        k = _split(hi - lo)
+        if m <= k:
+            return sub(m, lo, lo + k, whole) + [_subtree(lh, lo + k, hi)]
+        return sub(m - k, lo + k, hi, False) + [_subtree(lh, lo, lo + k)]
+    return sub(old, 0, new, True)
+
+
+def verify_inclusion(entry: bytes, index: int, size: int, proof: list, root: bytes) -> bool:
+    """RFC 9162 §2.1.3.2."""
+    if not 0 <= index < size:
+        return False
+    fn, sn, r = index, size - 1, leaf_hash(entry)
+    for p in proof:
+        if sn == 0:
+            return False
+        if fn & 1 or fn == sn:
+            r = node_hash(p, r)
+            if not fn & 1:
+                while fn and not fn & 1:
+                    fn, sn = fn >> 1, sn >> 1
+        else:
+            r = node_hash(r, p)
+        fn, sn = fn >> 1, sn >> 1
+    return sn == 0 and hmac.compare_digest(r, root)
+
+
+def verify_consistency(old: int, new: int, old_root: bytes, new_root: bytes, proof: list) -> bool:
+    """RFC 9162 §2.1.4.2, with the two cases it leaves to the caller: an empty tree is a prefix
+    of every tree, and a tree is consistent with itself only when the roots are equal. Both take
+    an empty proof (c2sp.org/tlog-witness)."""
+    if not 0 <= old <= new:
+        return False
+    if old == 0:
+        return not proof and old_root == EMPTY_TREE_ROOT and (new > 0 or new_root == EMPTY_TREE_ROOT)
+    if old == new:
+        return not proof and hmac.compare_digest(old_root, new_root)
+    if not proof:
+        return False
+    path = list(proof)
+    if old & (old - 1) == 0:
+        path.insert(0, old_root)
+    fn, sn = old - 1, new - 1
+    while fn & 1:
+        fn, sn = fn >> 1, sn >> 1
+    fr = sr = path[0]
+    for c in path[1:]:
+        if sn == 0:
+            return False
+        if fn & 1 or fn == sn:
+            fr, sr = node_hash(c, fr), node_hash(c, sr)
+            if not fn & 1:
+                while fn and not fn & 1:
+                    fn, sn = fn >> 1, sn >> 1
+        else:
+            sr = node_hash(sr, c)
+        fn, sn = fn >> 1, sn >> 1
+    return sn == 0 and hmac.compare_digest(fr, old_root) and hmac.compare_digest(sr, new_root)
+
+
+# ---- signed notes and checkpoints
+def _b64(data: bytes) -> str:
+    return base64.b64encode(data).decode("ascii")
+
+
+def _b64_strict(s: str) -> bytes:
+    """Standard base64 with padding, canonical: what was decoded encodes back to the same text."""
+    try:
+        raw = base64.b64decode(s, validate=True)
+    except (ValueError, TypeError):
+        raise VerifyError("not base64") from None
+    if _b64(raw) != s:
+        raise VerifyError("base64 is not in canonical form")
+    return raw
+
+
+def _note_name_ok(name) -> bool:
+    return (isinstance(name, str) and 0 < len(name.encode("utf-8")) <= 255
+            and not any(c.isspace() or c == "+" or ord(c) < 0x20 for c in name))
+
+
+def check_oaa_checkpoint(cp: "TreeCheckpoint") -> None:
+    """What specs/16 §2 asks of a ledger's checkpoint beyond the C2SP format."""
+    if "." not in cp.origin or "/" not in cp.origin:
+        raise VerifyError(f"checkpoint of {cp.origin!r}: a ledger's log name is a domain and a path")
+    if cp.extensions:
+        raise VerifyError(f"checkpoint of {cp.size} records has extension lines, which a ledger's checkpoint "
+                          "does not have")
+    if cp.size == 0:
+        raise VerifyError("a ledger has no empty checkpoint")
+
+
+def note_key_id(name: str, sig_type: int, pubkey: bytes) -> bytes:
+    """c2sp.org/signed-note: the first four bytes of SHA-256(name, LF, signature type, key)."""
+    return hashlib.sha256(name.encode("utf-8") + b"\n" + bytes([sig_type]) + pubkey).digest()[:4]
+
+
+def vkey(name: str, pubkey_hex: str, sig_type: int = NOTE_ED25519) -> str:
+    """The verifier key a C2SP witness or client is configured with: for a ledger, its log name
+    and instance key (type 0x01); for a witness, its name and key (type 0x04)."""
+    if not _note_name_ok(name) or not _is_key_hex(pubkey_hex):
+        raise VerifyError("a verifier key needs a name without spaces or '+' and a 64-hex key")
+    pub = bytes.fromhex(pubkey_hex)
+    return f"{name}+{note_key_id(name, sig_type, pub).hex()}+{_b64(bytes([sig_type]) + pub)}"
+
+
+def parse_vkey(text: str) -> tuple:
+    """(name, signature type, public key hex) of a verifier key; its key id must be the one the
+    name, type and key give."""
+    parts = text.strip().split("+", 2)
+    if len(parts) != 3 or not _note_name_ok(parts[0]):
+        raise VerifyError(f"not a verifier key: {text!r}")
+    name, kid, raw = parts[0], parts[1], _b64_strict(parts[2])
+    if len(raw) < 2:
+        raise VerifyError(f"verifier key of {name}: no key")
+    sig_type, pub = raw[0], raw[1:]
+    if sig_type in (NOTE_ED25519, NOTE_COSIGNATURE_ED25519) and len(pub) != 32:
+        raise VerifyError(f"verifier key of {name}: an ed25519 key is 32 bytes")
+    if note_key_id(name, sig_type, pub).hex() != kid.lower():
+        raise VerifyError(f"verifier key of {name}: the key id is not the one its name and key give")
+    return name, sig_type, pub.hex()
+
+
+@dataclass
+class TreeCheckpoint:
+    """A parsed checkpoint (c2sp.org/tlog-checkpoint): `text` is the signed note text (origin,
+    size, root and any extension lines, each with its line feed), `signatures` the note's
+    signature lines as (key name, 4-byte key id, signature bytes)."""
+    origin: str
+    size: int
+    root: bytes
+    text: str
+    signatures: list
+    extensions: list = field(default_factory=list)
+
+
+def _decimal(s: str) -> int:
+    if not s.isascii() or not s.isdigit() or (len(s) > 1 and s[0] == "0"):
+        raise VerifyError(f"not a decimal number without leading zeros: {s!r}")
+    return int(s)
+
+
+def checkpoint_text(origin: str, size: int, root: bytes) -> str:
+    return f"{origin}\n{size}\n{_b64(root)}\n"
+
+
+def parse_checkpoint(note: str) -> TreeCheckpoint:
+    if not isinstance(note, str) or not note.endswith("\n"):
+        raise VerifyError("not a signed note: it does not end with a line feed")
+    if any(ord(c) < 0x20 and c != "\n" for c in note):
+        raise VerifyError("not a signed note: control characters")
+    cut = note.rfind("\n\n")
+    if cut < 0:
+        raise VerifyError("not a signed note: no blank line before the signatures")
+    text, sig_lines = note[:cut + 1], note[cut + 2:].split("\n")[:-1]
+    if not sig_lines:
+        raise VerifyError("not a signed note: no signature")
+    sigs = []
+    for ln in sig_lines:
+        name, sep, b64 = ln[2:].rpartition(" ")
+        if not ln.startswith("— ") or not sep or not _note_name_ok(name):
+            raise VerifyError("not a signed note: malformed signature line")
+        raw = _b64_strict(b64)
+        if len(raw) < 5:
+            raise VerifyError("not a signed note: signature too short")
+        sigs.append((name, raw[:4], raw[4:]))
+    if len({(n, k) for n, k, _ in sigs}) != len(sigs):
+        raise VerifyError("checkpoint with two signature lines of one key")
+    lines = text.split("\n")[:-1]
+    if len(lines) < 3 or any(not ln for ln in lines):
+        raise VerifyError("not a checkpoint: it needs an origin, a size and a root hash, and no empty line")
+    if not _note_name_ok(lines[0]):
+        raise VerifyError("checkpoint with an origin that is not a log name")
+    root = _b64_strict(lines[2])
+    if len(root) != 32:
+        raise VerifyError("checkpoint whose root hash is not 32 bytes")
+    return TreeCheckpoint(lines[0], _decimal(lines[1]), root, text, sigs, lines[3:])
+
+
+def load_checkpoints(text: str) -> list:
+    """The signed notes of a file that holds one or several, one after the other (blank lines
+    between them are allowed). A note ends with its last signature line."""
+    notes, cur, sigs = [], [], False
+    for ln in text.split("\n"):
+        is_sig = ln.startswith("\u2014 ")
+        if sigs and not is_sig:            # the note before this line is complete
+            notes.append("\n".join(cur) + "\n")
+            cur, sigs = [], False
+        if not cur and not ln:
+            continue
+        cur.append(ln)
+        if is_sig and "" in cur:
+            sigs = True
+    if any(cur):                           # no line feed at the end, or not a note: the parser says which
+        notes.append("\n".join(cur) + "\n")
+    return notes
+
+
+def _no_instance_key_as_witness(witnesses, keys) -> None:
+    if any(k in keys for k in (witnesses or {}).values()):
+        raise VerifyError("an instance key of this gateway is given as a witness key: a gateway does not "
+                          "witness its own ledger (specs/16 §3)")
+
+
+def checked_checkpoint(note: str, pubkey_hex: str, rotations=None, witnesses: dict | None = None,
+                       need: int = 0) -> tuple:
+    """Without a ledger: a checkpoint signed by the instance key in force at its head (the pinned
+    key, or a later one the rotation records lead to) and cosigned by at least `need` trusted
+    witnesses. Returns the checkpoint and [(witness, time)]."""
+    cp = parse_checkpoint(note)
+    check_oaa_checkpoint(cp)
+    keys, rots, at, commits, since = key_state(pubkey_hex, rotations)
+    _no_instance_key_as_witness(witnesses, keys)
+    # specs/16 §2: signed with the key in force after its head record, not with any key of the history
+    key = checkpoint_log_key(cp, _from_pinned(_keys_at(cp.size - 1, keys, rots), keys, at,
+                                              f"the checkpoint of {cp.size} records"))
+    cos = checkpoint_cosigners(cp, witnesses or {})
+    r = compromise_reports(rots, commits, since)[0].get(key)
+    if r is not None and (cp.size - 1 > r.vouched or _undated_after_retirement(key, rots, [t for _, t in cos])):
+        raise VerifyError(f"the checkpoint of {cp.size} records is signed with a key that was reported compromised "
+                          f"(rotation at seq {r.seq}); it counts only for records the operator vouches for and "
+                          "when a trusted witness cosigned it before that rotation (specs/01 §7.5)")
+    if len({n for n, _ in cos}) < need:
+        raise VerifyError(f"the checkpoint of {cp.size} records is cosigned by {len({n for n, _ in cos})} "
+                          f"trusted witness(es), {need} wanted")
+    return cp, cos
+
+
+def cosignature_message(ts: int, checkpoint_text_: str) -> bytes:
+    """What an ed25519 witness signs (c2sp.org/tlog-cosignature): a label, its own time, then the
+    checkpoint's note text."""
+    return f"cosignature/v1\ntime {ts}\n".encode("ascii") + checkpoint_text_.encode("utf-8")
+
+
+def checkpoint_log_key(cp: TreeCheckpoint, instance_keys) -> str:
+    """The instance key (of those given, hex) that signed this checkpoint as the log. A signature
+    line that names one of them and does not verify makes the whole note invalid."""
+    found = None
+    for key in instance_keys:
+        pub = bytes.fromhex(key)
+        kid = note_key_id(cp.origin, NOTE_ED25519, pub)
+        for name, k, sig in cp.signatures:
+            if name == cp.origin and k == kid:
+                if not ed25519_ok(key, cp.text.encode("utf-8"), sig.hex()):
+                    raise VerifyError(f"checkpoint of size {cp.size}: the log's signature is invalid")
+                found = found or key.lower()
+    if found is None:
+        raise VerifyError(f"checkpoint of size {cp.size} is not signed with the instance key in force there")
+    return found
+
+
+def checkpoint_cosigners(cp: TreeCheckpoint, witnesses: dict) -> list:
+    """[(witness name, its time)] for every trusted witness that cosigned this checkpoint.
+    `witnesses` maps names to ed25519 public keys (hex). Signatures of keys that are not trusted
+    are ignored; one that names a trusted key and does not verify makes the note invalid."""
+    out = []
+    for wname, key in sorted(witnesses.items()):
+        kid = note_key_id(wname, NOTE_COSIGNATURE_ED25519, bytes.fromhex(key))
+        for name, k, sig in cp.signatures:
+            if name != wname or k != kid:
+                continue
+            if len(sig) != 8 + 64:
+                raise VerifyError(f"cosignature of {wname}: not a timestamp and an ed25519 signature")
+            ts = int.from_bytes(sig[:8], "big")
+            if not ed25519_ok(key, cosignature_message(ts, cp.text), sig[8:].hex()):
+                raise VerifyError(f"cosignature of {wname} on the checkpoint of size {cp.size} is invalid")
+            out.append((wname, ts))
+    return out
+
+
+def trusted_witnesses(items) -> dict:
+    """Witnesses given as `NAME=<64 hex>` or as verifier keys (`name+id+base64`, type 0x04)."""
+    out = {}
+    for w in items or []:
+        if "=" in w and "+" not in w.partition("=")[0] and _is_key_hex(w.partition("=")[2]):
+            name, _, key = w.partition("=")
+        else:
+            name, sig_type, key = parse_vkey(w)
+            if sig_type != NOTE_COSIGNATURE_ED25519:
+                raise VerifyError(f"witness {name}: this verifier checks ed25519 cosignatures (key type 04) only")
+        if not _note_name_ok(name):
+            raise VerifyError(f"--witness wants NAME=<64 hex> or a verifier key, got {w!r}")
+        if key.lower() in out.values() and out.get(name) != key.lower():
+            # a cosignature does not name its signer: one key under two names would count twice
+            raise VerifyError(f"witness {name} has the key of another witness given: one key is one witness")
+        out[name] = key.lower()
+    return out
+
+
+def _hex_list(v, what: str) -> list:
+    if not isinstance(v, list) or any(not _is_hash_hex(x) for x in v) or len(v) > 63:
+        raise VerifyError(f"{what}: not a list of at most 63 hashes (64 hex each)")
+    return [bytes.fromhex(x) for x in v]
+
+
+def check_inclusion(doc: dict, cp: TreeCheckpoint, record_hash_hex: str | None = None) -> dict:
+    """An inclusion proof document (specs/16 §5) against a checkpoint: the record with that hash
+    is leaf `seq` of the tree the checkpoint commits to."""
+    if not isinstance(doc, dict):
+        raise VerifyError("not an inclusion proof document")
+    seq, size, h = doc.get("seq"), doc.get("size"), doc.get("hash")
+    if not _count(seq) or not _count(size) or not _is_hash_hex(h):
+        raise VerifyError("inclusion proof without seq, size or hash")
+    if doc.get("log") != cp.origin:
+        raise VerifyError(f"the proof is of log {doc.get('log')!r}, the checkpoint of {cp.origin!r}")
+    if size != cp.size:
+        raise VerifyError(f"the proof is for a tree of {size} records, the checkpoint for one of {cp.size}")
+    if record_hash_hex is not None and h.lower() != record_hash_hex.lower():
+        raise VerifyError("the proof is of another record than the one given")
+    if not verify_inclusion(bytes.fromhex(h), seq, size, _hex_list(doc.get("proof"), "inclusion proof"), cp.root):
+        raise VerifyError(f"inclusion proof invalid: seq {seq} with that hash is not in the tree of size {size}")
+    return {"log": cp.origin, "seq": seq, "size": size, "hash": h.lower()}
+
+
+def check_consistency(doc: dict, old: TreeCheckpoint, new: TreeCheckpoint) -> dict:
+    """A consistency proof document (specs/16 §5) between two checkpoints of one log: the later
+    tree only added records to the earlier one."""
+    if not isinstance(doc, dict) or not _count(doc.get("old")) or not _count(doc.get("new")):
+        raise VerifyError("not a consistency proof document")
+    if old.origin != new.origin or doc.get("log") != old.origin:
+        raise VerifyError("the two checkpoints and the proof are not of one log")
+    if (doc["old"], doc["new"]) != (old.size, new.size):
+        raise VerifyError(f"the proof is from {doc['old']} to {doc['new']} records, the checkpoints are of "
+                          f"{old.size} and {new.size}")
+    if not verify_consistency(old.size, new.size, old.root, new.root,
+                              _hex_list(doc.get("proof"), "consistency proof")):
+        raise VerifyError(f"consistency proof invalid: the tree of {new.size} records does not extend the one "
+                          f"of {old.size}")
+    return {"log": old.origin, "old": old.size, "new": new.size}
+
+
+@dataclass
+class TreeReport:
+    ok: bool
+    size: int = 0                # the ledger's own tree: one leaf per seq, deleted ones included
+    root: str | None = None      # its root hash, hex
+    checked: int = 0             # checkpoints the ledger agrees with
+    before_retained: int = 0     # the checkpoint's tree ends inside the deleted part (specs/12)
+    lost_in_restore: int = 0     # the checkpoint pinned records a recorded restore lost (specs/01 §3.1)
+    witnesses: list = field(default_factory=list)
+    latest: tuple | None = None  # (size, earliest witness time, witnesses) of the largest agreed checkpoint
+    problems: list = field(default_factory=list)
+    notes: list = field(default_factory=list)
+
+
+def audit_tree(lines, checkpoints, pubkey_hex: str, witnesses: dict | None = None, rotations=None,
+               log: str | None = None, need: int = 0) -> TreeReport:
+    """Check a full ledger against tree checkpoints (specs/16 §7).
+
+    The ledger must verify. Its tree is rebuilt, a leaf per record, starting from the peaks a
+    deletion left (specs/16 §6). Every checkpoint must be signed with the instance key in force
+    at its head, and the tree of that size must have exactly its root. Cosignatures of trusted
+    witnesses are checked and dated; with `need`, the largest agreed checkpoint must carry that
+    many. Two checkpoints of one size with different roots are a split view, ledger or not."""
+    witnesses = witnesses or {}
+    lines = [ln for ln in lines if ln.strip()]
+    led = verify_ledger(lines, pubkey_hex, rotations=rotations)
+    if not led.ok:
+        return TreeReport(False, problems=[f"ledger does not verify: {led.error}"])
+    rots = _rotations_in(lines, rotations)
+    keys = led.keys or [pubkey_hex.lower()]
+    recs = [loads_strict(ln) for ln in lines]
+    first = recs[0]["seq"]
+    rep = TreeReport(True)
+    if len(set(witnesses.values())) != len(witnesses):
+        return TreeReport(False, problems=["two trusted witnesses have one key: one key is one witness"])
+    try:
+        _no_instance_key_as_witness(witnesses, keys)
+    except VerifyError as e:
+        return TreeReport(False, problems=[str(e)])
+    cps = []
+    for i, text in enumerate(checkpoints, 1):
+        try:
+            cps.append(parse_checkpoint(text))
+        except VerifyError as e:
+            rep.problems.append(f"checkpoint {i}: {e}")
+    logs = sorted({c.origin for c in cps})
+    if log is None and len(logs) > 1:
+        rep.problems.append(f"checkpoints of {len(logs)} logs ({', '.join(logs)}): say which log this ledger is")
+        cps = []
+    elif log is not None:
+        cps = [c for c in cps if c.origin == log]
+    seen = {c.size for c in cps}
+    # the ledger's tree, and its root at every size a checkpoint names
+    try:
+        if first > 0:
+            p = next((r for r in reversed(recs) if r.get("action") == LEDGER_PRUNED
+                      and r.get("through_seq") == first - 1), None)
+            peaks = p.get("tree_peaks") if p else None
+            if peaks is None:
+                raise VerifyError(f"the records before seq {first} were deleted without their tree hashes "
+                                  "(tree_peaks, specs/16 §6): the tree cannot be rebuilt")
+            tree = Tree(_hex_list(peaks, "tree_peaks"), first)
+        else:
+            tree = Tree()
+    except VerifyError as e:
+        rep.problems.append(str(e))
+        rep.ok = False
+        return rep
+    roots = {tree.size: tree.root()}
+    by_seq = {}
+    for r in recs:
+        tree.add(bytes.fromhex(r["hash"]))
+        by_seq[r["seq"]] = r
+        if tree.size in seen:
+            roots[tree.size] = tree.root()
+    rep.size, rep.root = tree.size, tree.root().hex()
+    restores = [r for r in recs if r.get("action") == LEDGER_RESTORED]
+    names = set()
+    signed: list = []                  # checkpoints the gateway signed, with their trusted cosigners
+    undated: set = set()               # of those, the ones a retired key signed and no witness dates
+    for c in cps:
+        try:
+            check_oaa_checkpoint(c)
+            key = checkpoint_log_key(c, _keys_at(c.size - 1, keys, rots))
+            cos = checkpoint_cosigners(c, witnesses)
+            signed.append((c, cos))
+            if _undated_after_retirement(key, rots, [t for _, t in cos]) is not None:
+                undated.add(id(c))
+        except VerifyError as e:
+            rep.problems.append(str(e))
+    by_size: dict = {}
+    for c, _ in signed:                # a split view is proved only by checkpoints that verify,
+        if id(c) not in undated:       # signed while their key was the gateway's
+            by_size.setdefault(c.size, set()).add(c.root)
+    rep.problems.extend(f"split view: {len(r)} different roots for the tree of {size} records"
+                        for size, r in sorted(by_size.items()) if len(r) > 1)
+    unproven = 0
+    for c, cos in signed:
+        where = f"checkpoint of {c.size} records"
+        names.update(n for n, _ in cos)
+        times = [t for _, t in cos]
+        if c.size < first:
+            rep.before_retained += 1
+            continue
+
+        def lost(c=c, times=times) -> bool:
+            # A recorded restore explains the disagreement (specs/16 §8) only for a checkpoint that
+            # a trusted witness dated before the restore: one nobody dated may have been signed
+            # at any time, also after it.
+            return bool(times) and any(
+                r["restored_through_seq"] + 1 < c.size
+                and (r.get("lost_through_seq") is None or r["lost_through_seq"] >= c.size - 1)
+                and all(t < r["ts"] for t in times) for r in restores)
+        differs = (f"the ledger ends at {tree.size} (cut short after it was signed)" if c.size > tree.size
+                   else "the ledger's tree of that size has another root (the ledger was changed after the "
+                        "checkpoint was signed)" if roots[c.size] != c.root else None)
+        if differs:
+            if lost():
+                rep.lost_in_restore += 1
+            elif id(c) in undated:
+                unproven += 1          # whoever kept a retired key can sign this at any time
+            else:
+                rep.problems.append(f"{where}: {differs}")
+            continue
+        head = by_seq.get(c.size - 1)
+        late = [t for t in times if head is not None and _int(head.get("ts")) and head["ts"] > t + WITNESS_LEEWAY_SECS]
+        if late:
+            rep.problems.append(f"{where}: its head record's ts {head['ts']} is later than the time a witness "
+                                f"cosigned it ({min(late)})")
+            continue
+        rep.checked += 1
+        if cos and (rep.latest is None or c.size > rep.latest[0]):
+            rep.latest = (c.size, min(times), sorted({n for n, _ in cos}))
+    rep.witnesses = sorted(names)
+    if rep.lost_in_restore:
+        rep.notes.append(f"{rep.lost_in_restore} checkpoint(s) pinned records that a recorded restore lost "
+                         "(specs/01 §3.1)")
+    if unproven:
+        rep.notes.append(f"{unproven} checkpoint(s) that disagree with the ledger are signed with a key the "
+                         "gateway has since replaced, and no trusted witness dated them before that rotation: "
+                         "they prove nothing, because whoever kept that key can sign them at any time "
+                         "(specs/16 §9)")
+    if need and (rep.latest is None or len(rep.latest[2]) < need):
+        have = len(rep.latest[2]) if rep.latest else 0
+        rep.problems.append(f"no agreed checkpoint is cosigned by {need} trusted witness(es) (most: {have})")
+    rep.ok = not rep.problems
+    return rep
+
+
+# ------------------------------------------------------- COSE envelope (specs/17, OAA 1.3)
+# An OAA receipt or decision record inside a COSE_Sign1 (RFC 9052), with the protected header a
+# SCITT Signed Statement has (RFC 9943 §6). The payload is the same canonical JSON as without it.
+COSE_ALG_ED25519 = -19          # RFC 9864: Ed25519, fully specified
+COSE_ALG_EDDSA = -8             # RFC 9053: EdDSA, accepted from envelopes made before RFC 9864
+COSE_RECEIPT_TYPE = "application/oaa-receipt+json"
+COSE_RECORD_TYPE = "application/oaa-record+json"
+
+
+def _cbor_head(major: int, n: int) -> bytes:
+    if n < 24:
+        return bytes([major << 5 | n])
+    for code, size in ((24, 1), (25, 2), (26, 4), (27, 8)):
+        if n < 1 << 8 * size:
+            return bytes([major << 5 | code]) + n.to_bytes(size, "big")
+    raise VerifyError("number too large for CBOR")
+
+
+def cbor_encode(v) -> bytes:
+    """Deterministic CBOR (RFC 8949 §4.2) of what an envelope holds: integers, byte and text
+    strings, arrays, maps and (tag, value) tuples."""
+    if isinstance(v, bool) or v is None or isinstance(v, float):
+        raise VerifyError("an OAA envelope holds no CBOR simple values or floats")
+    if isinstance(v, int):
+        return _cbor_head(0, v) if v >= 0 else _cbor_head(1, -1 - v)
+    if isinstance(v, bytes):
+        return _cbor_head(2, len(v)) + v
+    if isinstance(v, str):
+        raw = v.encode("utf-8")
+        return _cbor_head(3, len(raw)) + raw
+    if isinstance(v, list):
+        return _cbor_head(4, len(v)) + b"".join(cbor_encode(x) for x in v)
+    if isinstance(v, dict):
+        items = sorted((cbor_encode(k), cbor_encode(x)) for k, x in v.items())
+        return _cbor_head(5, len(items)) + b"".join(k + x for k, x in items)
+    if isinstance(v, tuple) and len(v) == 2:
+        return _cbor_head(6, v[0]) + cbor_encode(v[1])
+    raise VerifyError(f"cannot encode {type(v).__name__} as CBOR")
+
+
+def cbor_decode(data: bytes):
+    """The one value `data` holds, read strictly: definite lengths, shortest heads, no duplicate
+    map keys, nothing after it. Tags come back as (tag, value)."""
+    def item(i: int, depth: int):
+        if depth > 16 or i >= len(data):
+            raise VerifyError("CBOR: truncated or nested too deep")
+        major, info = data[i] >> 5, data[i] & 31
+        i += 1
+        if info < 24:
+            n = info
+        elif info in (24, 25, 26, 27):
+            size = 1 << (info - 24)
+            if i + size > len(data):
+                raise VerifyError("CBOR: truncated")
+            n = int.from_bytes(data[i:i + size], "big")
+            i += size
+            if n < 24 or (size > 1 and n < 1 << 8 * (size // 2)):
+                raise VerifyError("CBOR: a length or number is not in its shortest form")
+        else:
+            raise VerifyError("CBOR: indefinite lengths and reserved heads are not allowed")
+        if major == 0:
+            return n, i
+        if major == 1:
+            return -1 - n, i
+        if major in (2, 3):
+            if i + n > len(data):
+                raise VerifyError("CBOR: truncated string")
+            raw = data[i:i + n]
+            try:
+                return (raw if major == 2 else raw.decode("utf-8")), i + n
+            except UnicodeDecodeError:
+                raise VerifyError("CBOR: a text string is not UTF-8") from None
+        if major == 4:
+            out = []
+            for _ in range(n):
+                x, i = item(i, depth + 1)
+                out.append(x)
+            return out, i
+        if major == 5:
+            out = {}
+            for _ in range(n):
+                k, i = item(i, depth + 1)
+                if not isinstance(k, (int, str)) or isinstance(k, bool) or k in out:
+                    raise VerifyError("CBOR: a map key is repeated or is not a number or text")
+                out[k], i = item(i, depth + 1)
+            return out, i
+        if major == 6:
+            x, i = item(i, depth + 1)
+            return (n, x), i
+        raise VerifyError("CBOR: simple values and floats are not allowed")
+    value, end = item(0, 0)
+    if end != len(data):
+        raise VerifyError("CBOR: bytes after the value")
+    return value
+
+
+def cose_sig_structure(protected: bytes, payload: bytes) -> bytes:
+    """What a COSE_Sign1 signature is over (RFC 9052 §4.4), with no external data."""
+    return cbor_encode(["Signature1", protected, b"", payload])
+
+
+def cose_protected(pubkey_hex: str, content_type: str, iss: str, sub: str, alg: int = COSE_ALG_ED25519) -> bytes:
+    """The protected header of an OAA envelope (specs/17 §2), encoded."""
+    return cbor_encode({1: alg, 3: content_type, 4: bytes.fromhex(pubkey_hex), 15: {1: iss, 2: sub}})
+
+
+def cose_subject(body: dict, log: str) -> str:
+    """Whom an envelope is about: the request, or the gateway itself when it belongs to none."""
+    return body["req"] if isinstance(body.get("req"), str) and body["req"] else log
+
+
+def verify_cose(data: bytes, pubkey_hex: str, log: str | None = None, rotations=None, request=None,
+                policy=None, sent: bytes | None = None) -> dict:
+    """Verify an OAA COSE envelope (specs/17 §3) with the pinned instance key, or with a later key
+    that the given rotation records lead to. Returns {"type": "receipt" | "record", "iss", "sub",
+    "pubkey", "body"}; the payload is checked as what its content type says. For a receipt,
+    `request`, `policy` and `sent` are checked as verify_receipt checks them."""
+    try:
+        doc = cbor_decode(data)
+    except VerifyError:
+        raise
+    if isinstance(doc, tuple):
+        if doc[0] != 18:
+            raise VerifyError(f"not a COSE_Sign1: CBOR tag {doc[0]}")
+        doc = doc[1]
+    if not (isinstance(doc, list) and len(doc) == 4 and isinstance(doc[0], bytes) and isinstance(doc[1], dict)
+            and isinstance(doc[2], bytes) and isinstance(doc[3], bytes)):
+        raise VerifyError("not a COSE_Sign1 with an attached payload")
+    protected, _, payload, sig = doc
+    head = cbor_decode(protected)
+    if not isinstance(head, dict) or cbor_encode(head) != protected:
+        raise VerifyError("the protected header is not a deterministically encoded map")
+    if head.get(1) not in (COSE_ALG_ED25519, COSE_ALG_EDDSA):
+        raise VerifyError(f"algorithm {head.get(1)!r}: an OAA envelope is signed with Ed25519 (-19, or -8)")
+    ctype, kid, cwt = head.get(3), head.get(4), head.get(15)
+    if ctype not in (COSE_RECEIPT_TYPE, COSE_RECORD_TYPE):
+        raise VerifyError(f"content type {ctype!r} is not an OAA receipt or record")
+    if not isinstance(kid, bytes) or len(kid) != 32:
+        raise VerifyError("the key id is not an instance key's 32 bytes")
+    if not isinstance(cwt, dict) or not isinstance(cwt.get(1), str) or not isinstance(cwt.get(2), str):
+        raise VerifyError("the protected header names no issuer and subject (CWT claims 1 and 2)")
+    if 2 in head:                       # crit: this verifier understands no critical extension
+        raise VerifyError("the envelope marks header parameters as critical that this verifier does not know")
+    keys, rots, at, commits, since = key_state(pubkey_hex, rotations)
+    if kid.hex() not in keys[at:]:      # rotation records lead forward from the pinned key, never back
+        raise VerifyError("the envelope is signed with a key that is not the pinned one, and no rotation "
+                          "record given leads to it")
+    reported = compromise_reports(rots, commits, since)[0]
+    if kid.hex() in reported:
+        raise VerifyError(f"the envelope is signed with a key that was reported compromised (rotation at seq "
+                          f"{reported[kid.hex()].seq}): on its own it proves nothing. Check the record's place in "
+                          "the ledger, or in a checkpoint cosigned before that rotation (specs/01 §7.5)")
+    if not ed25519_ok(kid.hex(), cose_sig_structure(protected, payload), sig.hex()):
+        raise VerifyError("envelope signature invalid")
+    if log is not None and cwt[1] != log:
+        raise VerifyError(f"the envelope is of {cwt[1]!r}, not of {log!r}")
+    try:
+        body = loads_strict(payload.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        raise VerifyError("the payload is not JSON") from None
+    if not isinstance(body, dict) or canonical(body).encode("utf-8") != payload:
+        raise VerifyError("the payload is not canonical JSON")
+    if cwt[2] != cose_subject(body, cwt[1]):
+        raise VerifyError("the subject is not the payload's request (or, without one, the issuer)")
+    if ctype == COSE_RECEIPT_TYPE:
+        if "route" not in body or "policy" not in body:
+            raise VerifyError("not a receipt: the payload has no route and policy")
+        # a receipt is issued, and enveloped, under the key in force after the head it pins
+        if _count(body.get("ledger_seq")) and kid.hex() not in _keys_at(body["ledger_seq"], keys, rots):
+            raise VerifyError(f"the envelope's key was not the instance key in force at the head the receipt "
+                              f"pins (seq {body['ledger_seq']})")
+        if request is not None and body.get("request_sha256") != canonical_sha256(request):
+            raise VerifyError("the receipt is not for this request (request_sha256)")
+        check_receipt_12(body, policy, sent)
+        kind = "receipt"
+    else:
+        h, rsig = body.get("hash"), body.get("sig")
+        if not _count(body.get("seq")) or not isinstance(h, str) or record_hash(body) != h.lower():
+            raise VerifyError("not a decision record: no seq, or its hash is not the hash of its body")
+        # the record's own signature is by the key in force at its seq: the envelope's key, or an
+        # earlier one, from the pinned key on, when the gateway rotated since
+        epoch = sum(1 for r in rots if r.seq < body["seq"])
+        if epoch < at:
+            raise VerifyError(f"the record at seq {body['seq']} is from before the pinned key came into use: "
+                              "rotation records do not lead back to it")
+        if keys.index(kid.hex()) < epoch:
+            raise VerifyError("the envelope's key was replaced before the record inside was written")
+        if not isinstance(rsig, str) or not ed25519_ok(keys[epoch], h.encode("ascii"), rsig):
+            raise VerifyError(f"the record inside is not signed with the instance key in force at seq {body['seq']}")
+        if keys[epoch] in reported:
+            raise VerifyError(f"the record inside is signed with a key that was reported compromised (rotation at "
+                              f"seq {reported[keys[epoch]].seq}): on its own it proves nothing (specs/01 §7.5)")
+        kind = "record"
+    return {"type": kind, "iss": cwt[1], "sub": cwt[2], "pubkey": kid.hex(), "body": body}
+
+
 def verify_posture(doc: dict, pinned_pubkey_hex: str) -> dict:
     """Verify a posture attestation document (specs/02) against the pinned instance key; return
     the attestation body. Without a pinned key the document only vouches for itself."""
@@ -1138,7 +2216,22 @@ def verify_posture(doc: dict, pinned_pubkey_hex: str) -> dict:
         raise VerifyError("attestation body names a different key than its envelope")
     if not ed25519_ok(pub, canonical(body).encode("utf-8"), sig):
         raise VerifyError("attestation signature invalid")
+    for f in ("build", "front_build"):
+        if f in body:
+            b = body[f]
+            if not isinstance(b, dict) or not (b.get("sha256") is None or _hex64(b.get("sha256"))):
+                raise VerifyError(f"{f} is not an object with a 64-hex sha256")
     return body
+
+
+def check_posture_build(body: dict, binary: bytes) -> None:
+    """specs/02 §2 step 7 (OAA 1.2): the posture's `build.sha256` is the hash of the binary the
+    verifier trusts (published, or rebuilt from `build.source` at `build.commit`)."""
+    b = body.get("build")
+    if not isinstance(b, dict) or not b.get("sha256"):
+        raise VerifyError("the posture names no build to check the binary against")
+    if b["sha256"] != hashlib.sha256(binary).hexdigest():
+        raise VerifyError("the posture's build.sha256 is not of this binary")
 
 
 def _detail_value(detail, key: str):
@@ -1263,14 +2356,21 @@ def guard_request_message(path: str, tenant: str, ts: str, nonce: str, body: byt
 
 def verify_guard_request(path: str, headers: dict, body: bytes, gateway_pubkey_hex: str, now: int,
                          window: int = 300) -> None:
-    """A guard's check of the gateway's signature on a request (specs/11 §7)."""
+    """A guard's check of the gateway's signature on a request (specs/11 §7). The headers are read
+    under their `oaa-` names or their earlier `x-malgra-` names (specs/00 §2.1)."""
     h = {k.lower(): v for k, v in headers.items()}
-    ts, nonce, sig = h.get("x-malgra-request-ts"), h.get("x-malgra-request-nonce"), h.get("x-malgra-request-sig")
+
+    def get(name: str, default=None):
+        new, old = h.get("oaa-" + name), h.get("x-malgra-" + name)
+        if new is not None and old is not None and new != old:
+            raise VerifyError(f"the request carries oaa-{name} and x-malgra-{name} with different values")
+        return new if new is not None else (old if old is not None else default)
+    ts, nonce, sig = get("request-ts"), get("request-nonce"), get("request-sig")
     if not (ts and nonce and sig):
         raise VerifyError("the request is not signed by the gateway")
     if abs(now - int(ts)) > window:
         raise VerifyError("the gateway's signature is not recent")
-    msg = guard_request_message(path, h.get("x-malgra-tenant", ""), ts, nonce, body)
+    msg = guard_request_message(path, get("tenant", ""), ts, nonce, body)
     if not ed25519_ok(gateway_pubkey_hex, msg, sig):
         raise VerifyError("the gateway's signature does not verify")
 
@@ -1616,22 +2716,72 @@ def main(argv=None) -> int:
     p.add_argument("--tenant", help="the ledger file is all of this tenant's records (specs/01 §5.3)")
     p.add_argument("--rotations", help="the gateway's key rotation records (GET /v1/instance-keys), for a slice")
 
+    p = sub.add_parser("tree", help="check a full ledger against tree checkpoints (specs/16, OAA 1.3)")
+    p.add_argument("file")
+    p.add_argument("--pubkey", required=True)
+    p.add_argument("--checkpoints", help="signed checkpoints (GET /v1/tree/checkpoint), one or several; "
+                                         "without it, print the ledger's own tree size and root")
+    p.add_argument("--witness", action="append", metavar="NAME=HEX | VKEY",
+                   help="a witness you trust, by name and public key or as a verifier key; repeat for several")
+    p.add_argument("--need", type=int, default=0, help="witnesses that must have cosigned the latest checkpoint")
+    p.add_argument("--log", help="the ledger's log name, when the file holds checkpoints of several")
+    p.add_argument("--rotations", help="the gateway's key rotation records (GET /v1/instance-keys)")
+
+    p = sub.add_parser("inclusion", help="check that a record is in a checkpoint's tree, without the ledger "
+                                         "(specs/16 §5)")
+    p.add_argument("file", help="the inclusion proof (GET /v1/tree/inclusion)")
+    p.add_argument("--checkpoint", required=True, help="the signed checkpoint the proof is for")
+    p.add_argument("--pubkey", required=True)
+    p.add_argument("--receipt", help="a receipt: the proof must be of the head it pins")
+    p.add_argument("--record", help="a decision record (JSON file): the proof must be of it")
+    p.add_argument("--witness", action="append", metavar="NAME=HEX | VKEY")
+    p.add_argument("--need", type=int, default=0, help="witnesses that must have cosigned the checkpoint")
+    p.add_argument("--rotations", help="the gateway's key rotation records (GET /v1/instance-keys)")
+
+    p = sub.add_parser("consistency", help="check that a later checkpoint only added records to an earlier one "
+                                           "(specs/16 §5)")
+    p.add_argument("file", help="the consistency proof (GET /v1/tree/consistency)")
+    p.add_argument("--old", required=True, help="the earlier signed checkpoint")
+    p.add_argument("--new", required=True, help="the later signed checkpoint")
+    p.add_argument("--pubkey", required=True)
+    p.add_argument("--witness", action="append", metavar="NAME=HEX | VKEY")
+    p.add_argument("--need", type=int, default=0, help="witnesses that must have cosigned each checkpoint")
+    p.add_argument("--rotations", help="the gateway's key rotation records (GET /v1/instance-keys)")
+
+    p = sub.add_parser("vkey", help="print the verifier key a C2SP witness is configured with (specs/16 §3)")
+    p.add_argument("name", help="the ledger's log name, or a witness's name")
+    p.add_argument("pubkey", help="its ed25519 public key (hex)")
+    p.add_argument("--witness", action="store_true", help="the key is a witness's (cosignature key, type 04)")
+
+    p = sub.add_parser("cose", help="verify a receipt or record in a COSE envelope (specs/17, OAA 1.3)")
+    p.add_argument("file", help="the COSE_Sign1, as bytes or as base64url text")
+    p.add_argument("--pubkey", required=True)
+    p.add_argument("--log", help="the log name the envelope must be issued by")
+    p.add_argument("--rotations", help="the gateway's key rotation records (GET /v1/instance-keys)")
+    p.add_argument("--request", help="a receipt: the JSON file of the request it must be for")
+    p.add_argument("--policy", help="a receipt: the policy document its policy_hash must name (GET /v1/governance)")
+    p.add_argument("--sent", help="a receipt: the bytes sent to the provider, for sent_sha256")
+
     p = sub.add_parser("keys", help="follow a gateway's key rotations from the key you pinned (specs/01 §7)")
     p.add_argument("file", help="the document of GET /v1/instance-keys, or rotation records one per line")
     p.add_argument("--pubkey", help="the instance key you pinned")
     p.add_argument("--operator", help="the operator's published keys (/.well-known/oaa-instance-keys.json, "
                                       "specs/01 §1): pin from it and check the gateway's document against it")
-    p.add_argument("--instance", help="with --operator: the instance id, when the operator lists several")
+    p.add_argument("--instance", help="the instance id, when the document lists several")
 
-    p = sub.add_parser("receipt", help="verify an X-Malgra-Receipt value")
+    p = sub.add_parser("receipt", help="verify a receipt (the OAA-Receipt header's value)")
     p.add_argument("receipt")
     p.add_argument("--pubkey", required=True)
+    p.add_argument("--request", help="the request body you sent (JSON): check request_sha256")
+    p.add_argument("--policy", help="your policy document (JSON): check policy_hash (OAA 1.2)")
+    p.add_argument("--sent", help="the bytes sent to the provider: check sent_sha256 (OAA 1.2)")
 
     p = sub.add_parser("attestation", help="verify a posture attestation document")
     p.add_argument("file")
     p.add_argument("--pubkey", required=True, help="the pinned instance key")
     p.add_argument("--ledger", help="the ledger: check the binding and the config_hash against it (specs/02 §2)")
     p.add_argument("--rotations", help="the gateway's key rotation records, for --ledger")
+    p.add_argument("--binary", help="the binary you trust (published or rebuilt): check build.sha256 (OAA 1.2)")
 
     p = sub.add_parser("statement", help="verify a governance statement for a caller (specs/02 §5)")
     p.add_argument("file")
@@ -1697,6 +2847,8 @@ def main(argv=None) -> int:
             r = audit_receipts(_read(a.file).splitlines(), receipts, a.pubkey, a.allow_gaps, a.tenant, extra)
             for prob in r.problems:
                 print(f"PROBLEM {prob}")
+            for note in r.notes:
+                print(f"   NOTE {note}")
             print(f"{'OK' if r.ok else 'FAILED'}: {r.checked} receipt(s) match the ledger, "
                   + (f"{r.records_checked} count their request's records, " if r.records_checked else "")
                   + f"{r.tenant_checked} match their tenant's chain, "
@@ -1728,6 +2880,71 @@ def main(argv=None) -> int:
                 print(f"   witnessed up to seq {r.latest[0]}, seen by {when}")
             if not r.ok:
                 return 1
+        elif a.cmd == "tree":
+            extra = load_rotations(_read(a.rotations)) if a.rotations else None
+            cps = load_checkpoints(_read(a.checkpoints)) if a.checkpoints else []
+            r = audit_tree(_read(a.file).splitlines(), cps, a.pubkey, trusted_witnesses(a.witness), extra,
+                           a.log, a.need)
+            for prob in r.problems:
+                print(f"PROBLEM {prob}")
+            if r.root:
+                print(f"   tree: {r.size} records, root {r.root}")
+            for note in r.notes:
+                print(f"   NOTE {note}")
+            print(f"{'OK' if r.ok else 'FAILED'}: {r.checked} checkpoint(s) match the ledger's tree"
+                  + (f", {r.before_retained} before the retained ledger" if r.before_retained else "")
+                  + (f", {r.lost_in_restore} lost in a recorded restore" if r.lost_in_restore else "")
+                  + (f"; witnesses: {', '.join(r.witnesses)}" if r.witnesses else ""))
+            if r.latest:
+                when = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(r.latest[1]))
+                print(f"   witnessed up to seq {r.latest[0] - 1} by {', '.join(r.latest[2])}, seen by {when}")
+            if not r.ok:
+                return 1
+        elif a.cmd == "inclusion":
+            extra = load_rotations(_read(a.rotations)) if a.rotations else None
+            cp, cos = checked_checkpoint(_read(a.checkpoint), a.pubkey, extra, trusted_witnesses(a.witness), a.need)
+            want = None
+            if a.record:
+                rec = loads_strict(_read(a.record))
+                if not isinstance(rec, dict) or not isinstance(rec.get("hash"), str) or record_hash(rec) != rec["hash"]:
+                    raise VerifyError("the record's hash is not the hash of its body")
+                want = rec["hash"]
+            info = check_inclusion(loads_strict(_read(a.file)), cp, want)
+            if a.record and rec.get("seq") != info["seq"]:
+                raise VerifyError("the proof is of another seq than the record's")
+            if a.receipt:
+                keys, rots, at, _, _ = key_state(a.pubkey, extra)
+                (rkey,) = _from_pinned([_receipt_key(a.receipt, keys, rots)], keys, at, "the receipt")
+                facts = verify_receipt(a.receipt, rkey)
+                if (facts.get("ledger_seq"), facts.get("ledger_hash")) != (info["seq"], info["hash"]):
+                    raise VerifyError("the proof is not of the head the receipt pins")
+            print(f"OK seq {info['seq']} (hash {info['hash']}) is in the tree of {info['size']} records of "
+                  f"{info['log']}" + (", and it is the head the receipt pins" if a.receipt else ""))
+            if cos:
+                when = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(min(t for _, t in cos)))
+                print(f"   that tree was cosigned by {', '.join(sorted({n for n, _ in cos}))}, seen by {when}")
+        elif a.cmd == "consistency":
+            extra = load_rotations(_read(a.rotations)) if a.rotations else None
+            trusted = trusted_witnesses(a.witness)
+            old, _ = checked_checkpoint(_read(a.old), a.pubkey, extra, trusted, a.need)
+            new, _ = checked_checkpoint(_read(a.new), a.pubkey, extra, trusted, a.need)
+            info = check_consistency(loads_strict(_read(a.file)), old, new)
+            print(f"OK the tree of {info['new']} records of {info['log']} extends the one of {info['old']}: "
+                  "nothing before was changed or removed")
+        elif a.cmd == "vkey":
+            print(vkey(a.name, a.pubkey, NOTE_COSIGNATURE_ED25519 if a.witness else NOTE_ED25519))
+        elif a.cmd == "cose":
+            raw = open(a.file, "rb").read()
+            if raw[:1] not in (b"\xd2", b"\x84"):
+                raw = b64url_decode(raw.decode("ascii").strip())
+            extra = load_rotations(_read(a.rotations)) if a.rotations else None
+            info = verify_cose(raw, a.pubkey, a.log, extra,
+                               loads_strict(_read(a.request)) if a.request else None,
+                               loads_strict(_read(a.policy)) if a.policy else None,
+                               open(a.sent, "rb").read() if a.sent else None)
+            print(json.dumps(info["body"], indent=2, ensure_ascii=False))
+            print(f"OK {info['type']} in a COSE envelope, issued by {info['iss']} about {info['sub']}, "
+                  f"signed with {info['pubkey']}")
         elif a.cmd == "keys" and a.operator:
             r = check_operator_keys(_read(a.operator), _read(a.file), a.instance)
             print(f"{'OK' if r['status'] == 'agrees' else 'WARN'} {r['status']}: operator publishes {r['pinned']}, "
@@ -1738,21 +2955,40 @@ def main(argv=None) -> int:
             if not a.pubkey:
                 raise VerifyError("give --pubkey (the key you pinned) or --operator (the operator's document)")
             text = _read(a.file)
-            keys, rots, at = key_history(a.pubkey, [rotation_of(r) for r in load_rotations(text)])
+            # everything in the file must be a rotation or a commitment: a file of something else
+            # holds no rotation, and "no rotation" would read as "the pinned key is current"
+            keys, rots, at, commits, since = key_state(a.pubkey, load_rotations(text, a.instance), strict=True)
             try:
-                stated = loads_strict(text).get("current")
+                doc = loads_strict(text)
+                if isinstance(doc, dict) and isinstance(doc.get("instances"), dict):
+                    doc = _instance_doc(doc, a.instance)
+                stated = doc.get("current")
             except (ValueError, AttributeError):
                 stated = None
             if stated is not None and str(stated).lower() != keys[-1]:
                 raise VerifyError("the document's current key is not where the rotation records lead")
+            honoured, notes = compromise_reports(rots, commits, since)
             for r in rots[at:]:               # rotations before the pinned key say nothing to its holder
-                print(f"seq {r.seq}: {r.old} -> {r.new}")
+                how = " (committed in advance)" if r.old in commits else ""
+                if r.old in honoured:
+                    how += f" (old key reported compromised; records vouched for through seq {r.vouched})"
+                print(f"seq {r.seq}: {r.old} -> {r.new}{how}")
+            for note in notes:
+                print(f"   NOTE {note}")
             print(f"OK {len(rots) - at} rotation(s) followed from the pinned key; current key {keys[-1]}")
+            if keys[-1] in commits:
+                print(f"   the current key is committed to a successor with SHA-256 {commits[keys[-1]]}")
         elif a.cmd == "receipt":
-            print(json.dumps(verify_receipt(a.receipt, a.pubkey), indent=2, ensure_ascii=False))
+            req = loads_strict(_read(a.request)) if a.request else None
+            pol = loads_strict(_read(a.policy)) if a.policy else None
+            sent = open(a.sent, "rb").read() if a.sent else None
+            print(json.dumps(verify_receipt(a.receipt, a.pubkey, req, pol, sent), indent=2, ensure_ascii=False))
         elif a.cmd == "attestation":
             body = verify_posture(loads_strict(_read(a.file)), a.pubkey)
             print(json.dumps(body, indent=2, ensure_ascii=False))
+            if a.binary:
+                check_posture_build(body, open(a.binary, "rb").read())
+                print("OK the posture's build is this binary")
             if a.ledger:
                 extra = load_rotations(_read(a.rotations)) if a.rotations else None
                 notes = check_posture_ledger(body, _read(a.ledger).splitlines(), a.pubkey, extra)

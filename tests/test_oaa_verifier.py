@@ -3,10 +3,11 @@
 `wolfgang/plugins/malgra/oaa_verify.py` and `tests/data/oaa/` are unchanged copies of OAA's
 `verifier/oaa_verify.py` and `vectors/`. Wolfgang's ledger, receipt and posture audit
 (wolfgang/plugins/malgra/audit.py) delegates to the verifier, so these tests are what makes the
-claim "the audit implements OAA 1.0" checkable: every ledger, tenant-chain, key-rotation,
-retention and receipt-audit case in the vectors is run here, and the record counts of OAA
-1.1 (witness/expected.json `records`), driven by the vectors' own
-`expected.json`. New cases in a refreshed copy are picked up without editing this file.
+claim "the audit implements OAA" checkable (the copies are of OAA 1.4.0): every ledger,
+tenant-chain, key-rotation, key-commitment, retention and receipt-audit case in the vectors is run
+here, with the record counts of OAA 1.1 (witness/expected.json `records`) and the receipt fields
+of OAA 1.2 and 1.4, driven by the vectors' own files. New cases in a refreshed copy are picked up
+without editing this file.
 
 Refresh both with `pixi run oaa-sync <OAA checkout>`. With `OAA_DIR=<OAA checkout>` set,
 `test_copies_match_the_oaa_checkout` also fails when the copies differ from that checkout.
@@ -276,3 +277,88 @@ def test_the_audit_reports_an_unreadable_ledger_instead_of_raising():
     assert not r.ok and "duplicate" in r.error
     a = audit.audit_receipts(bad, load("receipt-audit.json")["receipts"], pub)
     assert not a.ok and a.problems[0].startswith("ledger does not verify")
+
+
+# --- OAA 1.2 and 1.4 receipts (specs/03 §1, §2 steps 6 and 7) ----------------------------------
+
+def _receipt_vec(name):
+    try:
+        return load(name)
+    except FileNotFoundError:
+        return {}
+
+
+R12 = _receipt_vec("receipt-1.2.json")
+R14 = _receipt_vec("receipt-1.4.json")
+
+
+def test_receipt_12_policy_hash_and_sent_bytes():
+    f = mv.verify_receipt(R12["receipt"], R12["instance_pubkey"], R12["request"], R12["policy"],
+                          bytes.fromhex(R12["sent_hex"]))
+    assert f == R12["body"]
+    with pytest.raises(mv.VerifyError, match="policy_hash"):
+        mv.verify_receipt(R12["receipt"], R12["instance_pubkey"], policy=R12["wrong_policy"])
+    with pytest.raises(mv.VerifyError, match="sent_sha256"):
+        mv.verify_receipt(R12["receipt"], R12["instance_pubkey"], sent=b"other bytes")
+
+
+@pytest.mark.parametrize("case", R12.get("reject", []), ids=lambda c: c["reason"])
+def test_receipt_12_reject_cases(case):
+    with pytest.raises(mv.VerifyError):
+        mv.verify_receipt(case["receipt"], R12["instance_pubkey"])
+
+
+def test_receipt_14_refusals_name_their_policy():
+    for name, req in (("refusal", "request"), ("caller_refusal", "request"), ("pii_refusal", "pii_request")):
+        f = mv.verify_receipt(R14[name], R14["instance_pubkey"], R14[req], R14["policy"])
+        assert f["route"] == "none" and f["policy_hash"] == mv.canonical_sha256(R14["policy"])
+    with pytest.raises(mv.VerifyError, match="not of this policy document"):
+        mv.verify_receipt(R14["refusal"], R14["instance_pubkey"], policy=R14["wrong_policy"])
+    with pytest.raises(mv.VerifyError, match="names no policy_hash"):
+        mv.verify_receipt(R14["no_policy"], R14["instance_pubkey"], policy=R14["policy"])
+
+
+@pytest.mark.parametrize("case", R14.get("reject", []), ids=lambda c: c["reason"])
+def test_receipt_14_reject_cases(case):
+    with pytest.raises(mv.VerifyError):
+        mv.verify_receipt(case["receipt"], R14["instance_pubkey"])
+
+
+# --- key commitments and possession (specs/01 §7.4, §7.5, OAA 1.3), through Wolfgang's wrapper --
+
+def _kc_text(name):
+    return VEC.joinpath("key-commitment", name).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("case,expect", _cases("key-commitment/expected.json", "ledger_cases"))
+def test_key_commitment_ledger_cases(case, expect):
+    v = load("key-commitment/expected.json")
+    name = expect.get("file", case.split(" ")[0].rstrip(","))
+    rots = audit.load_rotations(_kc_text(expect["rotations"])) if expect.get("rotations") else None
+    r = audit.verify_ledger(_kc_text(name).splitlines(), v["keys"][expect["pin"]], rotations=rots)
+    assert r.ok is expect["ok"], r.error
+    if expect["ok"]:
+        assert r.entries == expect["entries"] and len(r.keys) == expect["keys"]
+    else:
+        assert expect["error"] in r.error, r.error
+
+
+@pytest.mark.parametrize("case,expect", _cases("key-commitment/expected.json", "records"))
+def test_key_commitment_record_cases(case, expect):
+    v = load("key-commitment/expected.json")
+    recs = []
+    for name in expect["records"]:
+        recs += audit.load_rotations(_kc_text(name))
+    if expect["ok"]:
+        assert len(mv.key_state(v["keys"][expect["pin"]], recs)[0]) == expect["keys"]
+    else:
+        with pytest.raises(mv.VerifyError, match=expect["error"]):
+            mv.key_state(v["keys"][expect["pin"]], recs)
+
+
+def test_posture_names_its_build():
+    p = load("posture-build.json")
+    body = mv.verify_posture(p, R12["instance_pubkey"])
+    mv.check_posture_build(body, bytes.fromhex(p["binary_hex"]))
+    with pytest.raises(mv.VerifyError, match="build.sha256"):
+        mv.check_posture_build(body, bytes.fromhex(p["front_binary_hex"]))

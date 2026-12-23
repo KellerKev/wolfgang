@@ -13,3 +13,9 @@ The cross-language contract for every format in `specs/`. **Never edit these fil
   jointly by the Python and Rust implementations; `make_vectors.py` derives its canonical form,
   hash and token from them again.
 - `smcp-v4.json` is the same file as SMCP's own `tests/smcp_v4_vectors.json`, copied verbatim.
+- `tree/expected.json` holds, under `known_answers`, values this repository did not make: the
+  RFC 6962 tree hashes of the Certificate Transparency reference test leaves, and the example note
+  and verifier key of c2sp.org/signed-note. The tree code is tested against them.
+- Vectors of one version never change in a later one. What a version adds comes as new files
+  (`tree/`, `key-commitment/`, `cose.json` and `split-signer-1.3.json` for OAA 1.3,
+  `receipt-1.4.json` for OAA 1.4).
