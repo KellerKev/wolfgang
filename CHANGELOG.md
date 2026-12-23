@@ -11,9 +11,10 @@ adopt [Semantic Versioning](https://semver.org/) from its first tagged release.
 - The policy that governs you, from the gateway's signed governance statement: a statement that
   names `policy.hash` (and, for a credential allowed to read it, `policy.document`, the policy
   itself) is checked (the document must hash to the hash), and every receipt's `policy_hash` must
-  be that hash. Another policy under the same `config_hash` is reported at once; under another
-  configuration a fresh statement is asked for first. With `malgra_require_receipt` such an answer
-  is not used. `/receipts policy` shows the hash and, when given, the document. Nothing changes
+  be that hash. A statement signed before the receipt is asked for again first; against one signed
+  at or after it, another policy under the same `config_hash` is reported (under another
+  configuration the two are not compared). With `malgra_require_receipt` such an answer is not
+  used. `/receipts policy` shows the hash and, when given, the document. Nothing changes
   with a gateway whose statement names no policy.
 
 ## [0.1.9] — 2026-12-23

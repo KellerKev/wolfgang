@@ -398,11 +398,12 @@ auditor of your organisation, typically: the document holds the exact phrases ru
 it does:
 
 - the document must hash to the hash (`canonical_sha256`), or the statement does not verify;
-- every receipt that names a `policy_hash` must name that one. Receipt and statement both carry the
-  gateway's `config_hash`. Another policy under the same configuration is reported at once; under
-  another configuration, which may have changed since the statement was signed, a fresh statement
-  is asked for first. If the policy still differs, Wolfgang logs a warning and, with
-  `malgra_require_receipt`, does not use the answer (or adds the problem to the refusal);
+- every receipt that names a `policy_hash` must name that one. A statement signed before the
+  receipt may predate a change of configuration (or of the gateway), so a fresh statement is asked
+  for first. Against a statement signed at or after the receipt, another policy under the same
+  `config_hash` is the finding: Wolfgang logs a warning and, with `malgra_require_receipt`, does
+  not use the answer (or adds the problem to the refusal). Under another `config_hash`, or when
+  the gateway only has an older statement, the two are not compared;
 - `/receipts policy` shows the hash, and the document when the gateway gives it.
 
 A statement that names no policy changes nothing.

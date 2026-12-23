@@ -3,14 +3,17 @@
 A gateway can name, in its governance statement (`GET /v1/governance`, OAA specs/02 §5), the policy
 that governs the caller: `policy.hash`, and `policy.document`, the policy object itself. Wolfgang
 checks that the document hashes to the hash (else the statement does not verify), and that every
-receipt's `policy_hash` (OAA specs/03 §1) is that hash: a receipt naming another policy is asked
-about once more, since the configuration may have changed, then reported, and with
-`malgra_require_receipt` the answer is refused. A statement that names no policy changes nothing.
+receipt's `policy_hash` (OAA specs/03 §1) is that hash. A statement signed before the receipt is
+asked for again first (the configuration, or the gateway, may have changed since); against one
+signed at or after the receipt, another policy under the same `config_hash` is reported, and with
+`malgra_require_receipt` the answer is refused; under another `config_hash` the two are not
+compared. A statement that names no policy changes nothing.
 
 Offline: the plaintext fake gateway of test_malgra_hosted / test_malgra_require_receipt, and the
 OAA 1.4 vector's policy document, whose canonical_sha256 its receipts name.
 """
 import json
+import logging
 import time
 from pathlib import Path
 
@@ -102,8 +105,11 @@ def test_a_statement_names_its_policy_consistently_or_does_not_verify(app_mod, g
 
 # --- receipts held against it ----------------------------------------------------------------------
 
-def _answer(sk, policy_hash):
-    return lambda p: {"X-Malgra-Receipt": _receipt(sk, _bound(_facts(policy_hash=policy_hash), p))}
+def _answer(sk, policy_hash, **over):
+    return lambda p: {"X-Malgra-Receipt": _receipt(sk, _bound(_facts(policy_hash=policy_hash, **over), p))}
+
+
+SAME = {"config_hash": "c0"}                                      # the statements' configuration
 
 
 def test_a_receipt_naming_the_stated_policy_is_served(app_mod, gw, served):
@@ -114,39 +120,69 @@ def test_a_receipt_naming_the_stated_policy_is_served(app_mod, gw, served):
     assert fake.body_read and malgra.last_receipt()["policy_hash"] == H
 
 
-def test_a_receipt_naming_another_policy_is_refused_when_required(app_mod, gw, served, monkeypatch):
+def test_another_policy_under_the_same_configuration_is_refused_when_required(app_mod, gw, served, monkeypatch):
+    """The statement is signed after the receipt and carries the receipt's config_hash: the gateway
+    itself says one configuration and names two policies for this caller. That is the finding; no
+    refetch."""
     configure, sk = gw
-    monkeypatch.setattr(malgra, "POLICY_REFRESH_SECS", -1)        # asked again at once
-    fake = configure(required=True, headers=_answer(sk, H2))
+    monkeypatch.setattr(malgra, "POLICY_REFRESH_SECS", -1)
+    fake = configure(required=True, headers=_answer(sk, H2, **SAME))
     served.update(sk=sk, policies=[_with_doc()])
-    with pytest.raises(malgra.ReceiptRefused, match="the gateway's signed statement says policy"):
+    with pytest.raises(malgra.ReceiptRefused, match="signed statement says policy .* under the same configuration"):
         app_mod.call_openai_compatible(HI, "sys")
     assert not fake.body_read
-    assert served["asked"] == 2                                   # asked once more before reporting it
+    assert served["asked"] == 1
 
 
-def test_a_receipt_naming_another_policy_is_warned_about_when_not_required(app_mod, gw, served, caplog):
+def test_another_policy_is_warned_about_when_not_required(app_mod, gw, served, caplog):
     configure, sk = gw
-    configure(required=False, headers=_answer(sk, H2))
+    configure(required=False, headers=_answer(sk, H2, **SAME))
     served.update(sk=sk, policies=[_with_doc()])
     assert app_mod.call_openai_compatible(HI, "sys")["content"][0]["text"] == "hello gateway"
     assert "signed statement says policy" in caplog.text
 
 
-def test_a_changed_configuration_is_followed(app_mod, gw, served, monkeypatch):
-    """The receipt names the new policy, the statement held names the old one: asked again, the
-    gateway's new statement names the new policy, and the answer is served."""
+def test_another_configuration_is_not_compared(app_mod, gw, served, caplog):
+    """A statement signed after the receipt, of another configuration: the two say nothing about
+    each other. Served, logged, not asked again."""
+    caplog.set_level(logging.INFO)
+    configure, sk = gw
+    configure(required=True, headers=_answer(sk, H2, config_hash="abc"))
+    served.update(sk=sk, policies=[_with_doc()])
+    assert app_mod.call_openai_compatible(HI, "sys")["content"][0]["text"] == "hello gateway"
+    assert "under another configuration than the statement; not compared" in caplog.text
+    assert served["asked"] == 1
+
+
+def test_a_receipt_newer_than_the_statement_asks_for_a_fresh_one(app_mod, gw, served, monkeypatch):
+    """The statement held was signed before the receipt (a change of configuration, or of the
+    gateway's own hashing, since): asked again, the new statement names the receipt's policy."""
     configure, sk = gw
     monkeypatch.setattr(malgra, "POLICY_REFRESH_SECS", -1)
-    configure(required=True, headers=_answer(sk, H2))
+    configure(required=True, headers=_answer(sk, H2, ts=int(time.time()) + 60, **SAME))
     served.update(sk=sk, policies=[_with_doc(), _with_doc(h=H2, doc=OTHER)])
+    malgra.statement_policy(_model(app_mod))                      # the old statement is held
     assert app_mod.call_openai_compatible(HI, "sys")["content"][0]["text"] == "hello gateway"
     assert malgra.statement_policy(_model(app_mod))["hash"] == H2
+    assert served["asked"] == 2
+
+
+def test_a_receipt_newer_than_every_statement_is_not_counted(app_mod, gw, served, monkeypatch, caplog):
+    """Asked again, the gateway still serves a statement signed before the receipt: nothing to
+    compare against, so nothing is reported, even under the same configuration."""
+    caplog.set_level(logging.INFO)
+    configure, sk = gw
+    monkeypatch.setattr(malgra, "POLICY_REFRESH_SECS", -1)
+    configure(required=True, headers=_answer(sk, H2, ts=int(time.time()) + 60, **SAME))
+    served.update(sk=sk, policies=[_with_doc()])
+    assert app_mod.call_openai_compatible(HI, "sys")["content"][0]["text"] == "hello gateway"
+    assert "signed before it" in caplog.text
+    assert served["asked"] == 2
 
 
 def test_a_statement_held_briefly_is_not_asked_again_for_every_receipt(app_mod, gw, served):
     configure, sk = gw
-    configure(required=False, headers=_answer(sk, H2))
+    configure(required=False, headers=_answer(sk, H2, ts=int(time.time()) + 60, **SAME))
     served.update(sk=sk, policies=[_with_doc()])
     for _ in range(3):
         app_mod.call_openai_compatible(HI, "sys")
@@ -155,7 +191,7 @@ def test_a_statement_held_briefly_is_not_asked_again_for_every_receipt(app_mod, 
 
 def test_a_statement_that_names_no_policy_checks_nothing(app_mod, gw, served):
     configure, sk = gw
-    configure(required=True, headers=_answer(sk, H2))
+    configure(required=True, headers=_answer(sk, H2, **SAME))
     served.update(sk=sk, policies=[{"enabled": True}])
     assert app_mod.call_openai_compatible(HI, "sys")["content"][0]["text"] == "hello gateway"
 
@@ -166,7 +202,7 @@ def test_a_refusal_naming_another_policy_reports_it_when_required(app_mod, gw, s
     configure(required=True)
     monkeypatch.setattr(app_mod, "requests", _Refusing(lambda p: {
         "OAA-Blocked": "prompt_exfiltration",
-        "OAA-Receipt": _receipt(sk, _bound(_refusal_facts(policy_hash=H2), p))}))
+        "OAA-Receipt": _receipt(sk, _bound(_refusal_facts(policy_hash=H2, **SAME), p))}))
     served.update(sk=sk, policies=[_with_doc()])
     with pytest.raises(malgra.GatewayRefused) as e:
         app_mod.call_openai_compatible(HI, "sys")
@@ -208,24 +244,12 @@ def test_the_encrypted_channel_holds_receipts_against_the_statement_too(channels
 
     def policy_of(refresh=False):
         asked.append(refresh)
-        return {"hash": H, "config_hash": "c-new"}
+        return {"hash": H, "config_hash": "abc", "ts": 2000000000}
     gw_ = _ReceiptGateway(mode="stream", reply="one two", facts=_facts(policy_hash=H, records=1, req="r-1"))
     assert _ask(gw_, monkeypatch, require_receipt=True, policy_of=policy_of) == "one two"
     gw_.facts = _facts(policy_hash=H2, records=1, req="r-2")      # the same gateway, another policy
     gw_.consumed = gw_.closed = False
     with pytest.raises(malgra.ReceiptRefused, match="signed statement says policy"):
         _ask(gw_, monkeypatch, require_receipt=True, policy_of=policy_of)
-    assert asked == [False, False, True] and gw_.closed and not gw_.consumed   # another config: asked again
+    assert asked == [False, False] and gw_.closed and not gw_.consumed   # signed after it: no refetch
 
-
-def test_another_policy_under_the_same_configuration_is_reported_without_asking_again(app_mod, gw, served, monkeypatch):
-    """The receipt and the statement carry the same config_hash: the gateway itself says one
-    configuration, and names two policies for this caller. That is the finding; no refetch."""
-    configure, sk = gw
-    monkeypatch.setattr(malgra, "POLICY_REFRESH_SECS", -1)
-    configure(required=True, headers=lambda p: {"X-Malgra-Receipt": _receipt(
-        sk, _bound(_facts(policy_hash=H2, config_hash="c0"), p))})
-    served.update(sk=sk, policies=[_with_doc()])
-    with pytest.raises(malgra.ReceiptRefused, match="under the same configuration"):
-        app_mod.call_openai_compatible(HI, "sys")
-    assert served["asked"] == 1

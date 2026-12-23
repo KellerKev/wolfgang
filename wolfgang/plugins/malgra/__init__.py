@@ -651,8 +651,8 @@ POLICY_REFRESH_SECS = 30
 
 def statement_policy(cm: dict, refresh: bool = False) -> Optional[dict]:
     """The policy the gateway's verified statement says governs this model's credential:
-    {"hash": ..., "document": ... (when it gives one), "config_hash": the statement's}, or None (no
-    verified statement, or one that names no policy). With `refresh`, a statement held for longer than POLICY_REFRESH_SECS is asked
+    {"hash": ..., "document": ... (when it gives one), "config_hash" and "ts": the statement's}, or None
+    (no verified statement, or one that names no policy). With `refresh`, a statement held for longer than POLICY_REFRESH_SECS is asked
     for again: the configuration may have changed since it was signed."""
     key = _statement_key(cm)
     if key is None:
@@ -671,6 +671,8 @@ def statement_policy(cm: dict, refresh: bool = False) -> Optional[dict]:
     out = {k: pol[k] for k in ("hash", "document") if k in pol}
     if isinstance(st.get("config_hash"), str):
         out["config_hash"] = st["config_hash"]
+    if isinstance(st.get("ts"), int) and not isinstance(st.get("ts"), bool):
+        out["ts"] = st["ts"]
     return out
 
 
@@ -681,16 +683,24 @@ def policy_of(cm: dict) -> Callable:
 
 def _policy_problem(facts: dict, policy_of: Optional[Callable]) -> Optional[str]:
     """A receipt's `policy_hash` against the policy the gateway's signed statement names for this
-    caller. Both carry the gateway's `config_hash`: under the same configuration another policy is
-    the finding itself; under another one the configuration may have changed since the statement was
-    signed, so the statement is asked for once more first. Nothing is checked without a statement
-    that names a policy."""
+    caller (OAA 1.5 draft, specs/02 §5). A statement signed before the receipt may predate a change
+    of the configuration or of the gateway itself, so a fresh one is asked for first. Against a
+    statement signed at or after the receipt, another policy under the same `config_hash` is the
+    finding; under another `config_hash` the two cannot be compared. Nothing is checked without a
+    statement that names a policy."""
     ph = facts.get("policy_hash")
     if policy_of is None or not isinstance(ph, str):
         return None
+
+    def older(st: dict) -> bool:
+        try:
+            return int(st.get("ts")) < int(facts.get("ts"))
+        except (TypeError, ValueError):
+            return True
+
     try:
         st = policy_of(False)
-        if st and st.get("hash") != ph and st.get("config_hash") != facts.get("config_hash"):
+        if st and st.get("hash") != ph and older(st):
             st = policy_of(True)
     except Exception as e:  # pragma: no cover - defensive
         log.info("malgra: the statement's policy could not be compared (%s)", e)
@@ -698,11 +708,16 @@ def _policy_problem(facts: dict, policy_of: Optional[Callable]) -> Optional[str]
     want = (st or {}).get("hash")
     if not want or want == ph:
         return None
-    same = st.get("config_hash") is not None and st.get("config_hash") == facts.get("config_hash")
+    if older(st):
+        log.info("malgra: a receipt names policy %s…, the statement held (signed before it) %s…; "
+                 "not compared", ph[:12], want[:12])
+        return None
+    if st.get("config_hash") != facts.get("config_hash"):
+        log.info("malgra: a receipt names policy %s… under another configuration than the statement; "
+                 "not compared", ph[:12])
+        return None
     return (f"its receipt names policy {ph[:12]}…, but the gateway's signed statement says policy "
-            f"{want[:12]}… governs this caller"
-            + (" under the same configuration" if same else
-               " (the statement is of another configuration than the receipt)"))
+            f"{want[:12]}… governs this caller under the same configuration")
 
 
 def _accepts_hosted(cm: dict) -> bool:
