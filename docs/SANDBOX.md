@@ -343,8 +343,8 @@ it may require, and the refusal code for each:
 | a sandbox key, and so a proof on every request | `sandbox_unbound`, `sandbox_proof_invalid` |
 | only listed images (the digest `sandbox run` prints) | `sandbox_image` |
 
-The verified posture appears in the header (`🛡 sbx:…`), in the `X-Malgra-Sandbox` response header
-and in the signed receipt's `sandbox` field (`"dev@abc123def456"` or `"none"`). To check a voucher
+The verified posture appears in the header (`🛡 sbx:…`), in the `OAA-Sandbox` response header
+(`X-Malgra-Sandbox` before OAA 1.3) and in the signed receipt's `sandbox` field (`"dev@abc123def456"` or `"none"`). To check a voucher
 yourself, use `python -m wolfgang.plugins.malgra.oaa_verify voucher '<sbx1.…>' --launcher
 default=<hex>` (see [the offline verifier](gateway.md#the-offline-verifier)). OAA's
 `specs/05-sandbox-vouchers.md` has the full trust model.

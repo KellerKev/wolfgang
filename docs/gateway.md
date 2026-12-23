@@ -220,7 +220,7 @@ Wolfgang  ──POST /secure/handshake { versions [3, 2], client_nonce, ts, proo
           ── HPKE-sealed 32-byte secret ──▶  (POST /secure/handshake/finish)
           ◀──{ confirm }: both sides derived the same keys ──
           ── nonce ‖ AES-256-GCM({ headers: Bearer, attestation; body }) ──▶  /chat/completions
-          ◀── X-Malgra-Encrypted: stream · receipt and governance headers ──
+          ◀── OAA-Encrypted: stream · receipt and governance headers ──
           ◀── frame: u32(len) ‖ nonce ‖ cipher ─  (decrypted → live tokens)
           ◀── frame: u32(len) ‖ nonce ‖ cipher ─  (last frame: empty, marks the end)
 ```
