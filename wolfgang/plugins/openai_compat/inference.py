@@ -267,6 +267,7 @@ def call_openai_compatible(messages, system_prompt, stream_callback=None, cancel
             accept_hosted=cm.get("accept_guard_hosted") is True,
             require_receipt=_malgra_mod.requires_receipt(cm),     # no verified receipt: the answer is refused
             audit_passes=_malgra_mod.audit_passes_for(cm),
+            policy_of=_malgra_mod.policy_of(cm),          # receipts name the policy the statement names
         )
 
     # Plaintext malgra (the normal hosted case: HTTPS through a reverse proxy) — read the

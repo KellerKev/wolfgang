@@ -235,6 +235,7 @@ Details: [the agent harness](harness.md).
 | Command | Meaning |
 |---|---|
 | `/receipts` | How many gateway receipts are kept per gateway, and how many were refusals |
+| `/receipts policy` | The policy the current gateway model's signed statement says governs you: its hash, which your receipts must name, and the document itself when the gateway gives it |
 | `/receipts audit <ledger.jsonl> --pubkey <hex> \| --host <h> [--slice \| --tenant <id>] [--rotations <file>]` | Check a gateway's ledger export against your receipts; `--host` uses the key pinned for that gateway |
 | `/receipts posture <attestation.json> --pubkey <hex> \| --host <h> [--ledger <ledger.jsonl>]` | Check a gateway's signed posture statement, and its binding to the ledger |
 

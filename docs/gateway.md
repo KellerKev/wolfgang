@@ -391,6 +391,22 @@ Wolfgang checks these fields wherever they appear, with OAA's own verifier. A re
 malformed one does not verify, and neither does a refusal that names bytes sent to a provider,
 since a refused request sends nothing (OAA 1.4).
 
+The gateway's signed governance statement (`GET /v1/governance`, asked with your own credential)
+can name the policy that governs you: `policy.hash` for every caller, and `policy.document`, the
+policy itself as the gateway applies it, for a credential allowed to read it (an administrator or
+auditor of your organisation, typically: the document holds the exact phrases rules match). When
+it does:
+
+- the document must hash to the hash (`canonical_sha256`), or the statement does not verify;
+- every receipt that names a `policy_hash` must name that one. Receipt and statement both carry the
+  gateway's `config_hash`. Another policy under the same configuration is reported at once; under
+  another configuration, which may have changed since the statement was signed, a fresh statement
+  is asked for first. If the policy still differs, Wolfgang logs a warning and, with
+  `malgra_require_receipt`, does not use the answer (or adds the problem to the refusal);
+- `/receipts policy` shows the hash, and the document when the gateway gives it.
+
+A statement that names no policy changes nothing.
+
 `/receipts audit` reports how many kept receipts the ledger backs with exactly the records they
 count.
 

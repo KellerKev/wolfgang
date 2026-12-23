@@ -616,10 +616,93 @@ def _check_statement(r, root: str, host: str, cm: dict, now: float) -> dict:
     for k in [_norm_hex(pinned)] + keys_after(root, pinned):
         try:
             Ed25519PublicKey.from_public_bytes(bytes.fromhex(k)).verify(bytes.fromhex(sig), signed)
-            return dict(body, _verified=True)
         except Exception:
             continue
+        problem = _statement_policy_problem(body)
+        return _failed_statement(problem) if problem else dict(body, _verified=True)
     return _failed_statement("the statement is not signed with the gateway's instance key")
+
+
+def _is_hash(v) -> bool:
+    return isinstance(v, str) and len(v) == 64 and all(c in "0123456789abcdef" for c in v)
+
+
+def _statement_policy_problem(body: dict) -> Optional[str]:
+    """The policy a statement names for its caller (`policy.hash`, and `policy.document`, the policy
+    object itself): the hash is 64 lowercase hex characters and is the document's canonical_sha256
+    (OAA specs/03 §1 policy_hash). A statement that names neither is fine: it says nothing of it."""
+    pol = body.get("policy")
+    if not isinstance(pol, dict) or ("hash" not in pol and "document" not in pol):
+        return None
+    h, doc = pol.get("hash"), pol.get("document")
+    if not _is_hash(h):
+        return "the statement's policy hash is missing or not 64 lowercase hex characters"
+    if "document" in pol:
+        from . import oaa_verify as _oaa
+        if not isinstance(doc, dict):
+            return "the statement's policy document is not an object"
+        if _oaa.canonical_sha256(doc) != h:
+            return "the statement's policy document does not hash to the policy hash it states"
+    return None
+
+
+POLICY_REFRESH_SECS = 30
+
+
+def statement_policy(cm: dict, refresh: bool = False) -> Optional[dict]:
+    """The policy the gateway's verified statement says governs this model's credential:
+    {"hash": ..., "document": ... (when it gives one), "config_hash": the statement's}, or None (no
+    verified statement, or one that names no policy). With `refresh`, a statement held for longer than POLICY_REFRESH_SECS is asked
+    for again: the configuration may have changed since it was signed."""
+    key = _statement_key(cm)
+    if key is None:
+        return None
+    hit = _STATEMENTS.get(key)
+    if refresh and hit and time.time() - hit[0] > POLICY_REFRESH_SECS:
+        _STATEMENTS.pop(key, None)
+    try:
+        st = governance_statement(cm)
+    except Exception as e:  # pragma: no cover - defensive
+        log.info("malgra: governance statement not fetched (%s)", e)
+        return None
+    pol = (st or {}).get("policy") if (st or {}).get("_verified") else None
+    if not isinstance(pol, dict) or not _is_hash(pol.get("hash")):
+        return None
+    out = {k: pol[k] for k in ("hash", "document") if k in pol}
+    if isinstance(st.get("config_hash"), str):
+        out["config_hash"] = st["config_hash"]
+    return out
+
+
+def policy_of(cm: dict) -> Callable:
+    """`policy_of(refresh) -> statement_policy(...)` for this model, for the receipt checks."""
+    return lambda refresh=False: statement_policy(cm, refresh)
+
+
+def _policy_problem(facts: dict, policy_of: Optional[Callable]) -> Optional[str]:
+    """A receipt's `policy_hash` against the policy the gateway's signed statement names for this
+    caller. Both carry the gateway's `config_hash`: under the same configuration another policy is
+    the finding itself; under another one the configuration may have changed since the statement was
+    signed, so the statement is asked for once more first. Nothing is checked without a statement
+    that names a policy."""
+    ph = facts.get("policy_hash")
+    if policy_of is None or not isinstance(ph, str):
+        return None
+    try:
+        st = policy_of(False)
+        if st and st.get("hash") != ph and st.get("config_hash") != facts.get("config_hash"):
+            st = policy_of(True)
+    except Exception as e:  # pragma: no cover - defensive
+        log.info("malgra: the statement's policy could not be compared (%s)", e)
+        return None
+    want = (st or {}).get("hash")
+    if not want or want == ph:
+        return None
+    same = st.get("config_hash") is not None and st.get("config_hash") == facts.get("config_hash")
+    return (f"its receipt names policy {ph[:12]}…, but the gateway's signed statement says policy "
+            f"{want[:12]}… governs this caller"
+            + (" under the same configuration" if same else
+               " (the statement is of another configuration than the receipt)"))
 
 
 def _accepts_hosted(cm: dict) -> bool:
@@ -810,7 +893,7 @@ def refusal_text(body) -> str:
 def _check_receipt(raw: Optional[str], *, instance_pubkey: Optional[str] = None,
                    pinned_instance: Optional[str] = None, host: str = "", base: str = "",
                    request: Optional[dict] = None, audit_passes: Optional[bool] = None,
-                   what: str = "response") -> tuple:
+                   what: str = "response", policy_of: Optional[Callable] = None) -> tuple:
     """Verify one response's receipt and keep it: -> (facts | None, problem | None).
 
     The key, in order: `instance_pubkey` (the key the secure handshake just verified) >
@@ -863,12 +946,19 @@ def _check_receipt(raw: Optional[str], *, instance_pubkey: Optional[str] = None,
         log.warning("malgra: %s: the receipt of request %s: %s", host or "gateway",
                     facts.get("req") or "(no req)", p)
         problem = problem or f"its receipt says the request was not recorded ({p})"
+    # OAA specs/03 §2 step 6: the policy the receipt names is the one the signed statement names
+    p = _policy_problem(facts, policy_of)
+    if p:
+        log.warning("malgra: %s: the receipt of request %s: %s", host or "gateway",
+                    facts.get("req") or "(no req)", p)
+        problem = problem or p
     return facts, problem
 
 
 def check_refusal(headers, status: int, *, instance_pubkey: Optional[str] = None,
                   pinned_instance: Optional[str] = None, host: str = "", base: str = "",
-                  request: Optional[dict] = None, audit_passes: Optional[bool] = None) -> Optional[str]:
+                  request: Optional[dict] = None, audit_passes: Optional[bool] = None,
+                  policy_of: Optional[Callable] = None) -> Optional[str]:
     """The receipt of a refusal (an HTTP error from the gateway), checked like an answer's.
 
     The gateway signs a receipt for every request it refuses (`policy: block`, the rule, and since
@@ -887,7 +977,8 @@ def check_refusal(headers, status: int, *, instance_pubkey: Optional[str] = None
             return None   # an error before governance (auth, upstream): no receipt is owed
         _facts, problem = _check_receipt(raw, instance_pubkey=instance_pubkey,
                                          pinned_instance=pinned_instance, host=host, base=base,
-                                         request=request, audit_passes=audit_passes, what="refusal")
+                                         request=request, audit_passes=audit_passes, what="refusal",
+                                         policy_of=policy_of)
         if problem:
             log.warning("malgra: %s: refusal (HTTP %s): %s", host or "gateway", status, problem)
         return problem
@@ -907,7 +998,8 @@ def refusal_message(message: str, problem: Optional[str], required: bool) -> str
 def record_response_headers(headers, *, instance_pubkey: Optional[str] = None,
                             pinned_instance: Optional[str] = None, host: str = "", base: str = "",
                             request: Optional[dict] = None, accept_hosted: bool = False,
-                            require_receipt: bool = False, audit_passes: Optional[bool] = None) -> dict:
+                            require_receipt: bool = False, audit_passes: Optional[bool] = None,
+                            policy_of: Optional[Callable] = None) -> dict:
     """Capture the gateway's governance headers from ONE response into the module-level
     "last gateway info" (PII/route/sandbox/profile/tenant + a verified receipt).
 
@@ -961,7 +1053,8 @@ def record_response_headers(headers, *, instance_pubkey: Optional[str] = None,
     _LAST_RECEIPT_RAW = got["Receipt"]
     _LAST_RECEIPT, problem = _check_receipt(_LAST_RECEIPT_RAW, instance_pubkey=instance_pubkey,
                                             pinned_instance=pinned_instance, host=host, base=base,
-                                            request=request, audit_passes=audit_passes)
+                                            request=request, audit_passes=audit_passes,
+                                            policy_of=policy_of)
     # Where did a private turn go? Only the signed receipt decides; the plain header can only
     # count against the gateway.
     signed_route = (_LAST_RECEIPT or {}).get("route") if _LAST_RECEIPT is not None else None
@@ -1018,7 +1111,8 @@ def response_recorder(cm: dict, request: Optional[dict] = None) -> Callable:
                                     pinned_instance=pinned, host=host,
                                     base=str(cm.get("endpoint") or "").rstrip("/"),
                                     request=request, accept_hosted=_accepts_hosted(cm),
-                                    require_receipt=required, audit_passes=audit_passes_for(cm))
+                                    require_receipt=required, audit_passes=audit_passes_for(cm),
+                                    policy_of=policy_of(cm))
         except GatewayRefused as e:
             try:                                     # the gateway's own words, for the error line
                 e.detail = refusal_text(response.text)
@@ -1038,7 +1132,8 @@ def response_recorder(cm: dict, request: Optional[dict] = None) -> Callable:
         problem = check_refusal(getattr(response, "headers", {}) or {},
                                 getattr(response, "status_code", 0) or 0, pinned_instance=pinned,
                                 host=host, base=str(cm.get("endpoint") or "").rstrip("/"),
-                                request=request, audit_passes=audit_passes_for(cm))
+                                request=request, audit_passes=audit_passes_for(cm),
+                                policy_of=policy_of(cm))
         return problem if (problem and required) else None
 
     _hook.refusal = _refusal
@@ -1551,7 +1646,8 @@ def request(base: str, url: str, payload: dict, bearer: str, handshake_secret: O
             instance_pubkey: Optional[str] = None,
             attestation: Optional[str] = None,
             channel_min: int = 2, accept_hosted: bool = False,
-            require_receipt: bool = False, audit_passes: Optional[bool] = None) -> dict:
+            require_receipt: bool = False, audit_passes: Optional[bool] = None,
+            policy_of: Optional[Callable] = None) -> dict:
     """Send an encrypted OpenAI request to malgra and return {content, usage,
     stop_reason}. Re-handshakes once on an expired-session 401.
 
@@ -1608,7 +1704,7 @@ def request(base: str, url: str, payload: dict, bearer: str, handshake_secret: O
         # A refusal carries a receipt too: verified, kept and counted like an answer's (specs/14 §1)
         problem = check_refusal(r.headers, r.status_code, instance_pubkey=ch.instance_pubkey,
                                 pinned_instance=instance_pubkey, host=ch.host, base=base,
-                                request=payload, audit_passes=audit_passes)
+                                request=payload, audit_passes=audit_passes, policy_of=policy_of)
         raise Exception(refusal_message(f"malgra error {r.status_code}: {detail}", problem,
                                         require_receipt))
 
@@ -1618,7 +1714,7 @@ def request(base: str, url: str, payload: dict, bearer: str, handshake_secret: O
         record_response_headers(r.headers, instance_pubkey=ch.instance_pubkey,
                                 pinned_instance=instance_pubkey, host=ch.host, request=payload,
                                 accept_hosted=accept_hosted, require_receipt=require_receipt,
-                                audit_passes=audit_passes)
+                                audit_passes=audit_passes, policy_of=policy_of)
     except GatewayRefused as e:
         try:                                       # the gateway's own words, opened as this answer
             if (_hdr.get(r.headers, "Encrypted") or "unary").lower() == "stream":
@@ -1761,9 +1857,39 @@ def _cmd_receipts(args, ctx) -> None:
     if parts[0] == "posture" and len(parts) >= 2:
         _cmd_receipts_posture(parts[1:], ctx)
         return
-    ctx.status("usage: /receipts | /receipts audit <ledger.jsonl> --pubkey <hex> [--host <h>] "
+    if parts[0] == "policy":
+        _cmd_receipts_policy(ctx)
+        return
+    ctx.status("usage: /receipts | /receipts policy | /receipts audit <ledger.jsonl> --pubkey <hex> [--host <h>] "
                "[--slice | --tenant <id>] [--rotations <file>] | /receipts posture <attestation.json> "
                "--pubkey <hex> [--ledger <ledger.jsonl>]", "")
+
+
+def _cmd_receipts_policy(ctx) -> None:
+    """/receipts policy: the policy the current gateway model's verified statement says governs you,
+    its hash (what your receipts must name) and, when the gateway gives it, the document itself."""
+    try:
+        from wolfgang import app
+        cm = app.get_custom_model(app.MODEL) or {}
+    except Exception:
+        cm = {}
+    if cm.get("backend") != "malgra":
+        ctx.status("the current model is not a gateway model", "")
+        return
+    pol = statement_policy(cm, refresh=True)
+    if not pol:
+        st = governance_statement(cm)
+        why = ((st or {}).get("_problem") or "its statement does not name a policy") if st else \
+            "the gateway offers no governance statement"
+        ctx.status(f"no policy to show: {why}", "")
+        return
+    out = [f"  policy hash: {pol['hash']} (your receipts must name it)"]
+    if "document" in pol:
+        out.append("  the document, as the gateway applies it to you (its hash checked):")
+        out += ["    " + ln for ln in json.dumps(pol["document"], indent=2, sort_keys=True).splitlines()]
+    else:
+        out.append("  the gateway gives the hash only, not the document")
+    ctx.status("\n".join(out), "success")
 
 
 def _cmd_receipts_posture(parts, ctx) -> None:
